@@ -1,0 +1,10 @@
+{
+  "name": "hydra-ui-demo",
+  "private": true,
+  "scripts": {
+    "deploy:cf": "wrangler pages deploy . --project-name=hydra-ui-demo"
+  },
+  "devDependencies": {
+    "wrangler": "^3.99.0"
+  }
+}

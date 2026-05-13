@@ -10,6 +10,7 @@
             {
                 id: "A-01",
                 anchorType: "selector",
+                viewId: "view-policy-list",
                 target: "[data-anno-id='policy-list-title']",
                 title: "策略列表标题",
                 type: "信息架构",
@@ -20,6 +21,7 @@
             {
                 id: "A-02",
                 anchorType: "selector",
+                viewId: "view-policy-list",
                 target: "[data-anno-id='policy-search-input']",
                 title: "策略搜索输入框",
                 type: "交互",
@@ -30,6 +32,7 @@
             {
                 id: "A-03",
                 anchorType: "selector",
+                viewId: "view-policy-create",
                 target: "[data-anno-id='policy-plugin-regex']",
                 title: "正则策略配置卡片",
                 type: "业务规则",
@@ -40,6 +43,7 @@
             {
                 id: "A-04",
                 anchorType: "selector",
+                viewId: "view-audit-log",
                 target: "[data-anno-id='audit-filter-bar']",
                 title: "审计日志筛选区",
                 type: "交互",
@@ -50,6 +54,7 @@
             {
                 id: "A-05",
                 anchorType: "selector",
+                viewId: "view-audit-log",
                 target: "[data-anno-id='audit-export-button']",
                 title: "导出操作按钮",
                 type: "可用性",
@@ -93,6 +98,28 @@
         return normalizePath(window.location.pathname || "/index.html");
     }
 
+    /** 单页内多视图：与当前可见的 .view-section 对齐，批注只在该视图显示 */
+    function getActiveViewId() {
+        const active = document.querySelector(".view-section.active");
+        return active && active.id ? active.id : null;
+    }
+
+    function inferViewIdFromElement(el) {
+        if (!el || !el.closest) return null;
+        const section = el.closest(".view-section[id]");
+        return section && section.id ? section.id : null;
+    }
+
+    function inferViewIdForSelector(selector) {
+        if (!selector || typeof document === "undefined" || !document.querySelector) return null;
+        try {
+            const el = document.querySelector(selector);
+            return el ? inferViewIdFromElement(el) : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
     function storageDataKey() {
         return STORAGE_DATA_PREFIX + state.pagePath;
     }
@@ -130,12 +157,24 @@
         item.spec = item.spec || "";
         delete item.acceptance;
         item.placement = item.placement || "right";
+        if (!item.viewId && item.anchorType === "selector" && item.target) {
+            const inferred = inferViewIdForSelector(item.target);
+            if (inferred) item.viewId = inferred;
+        }
         if (item.anchorType === "absolute") {
             item.x = clamp01(typeof item.x === "number" ? item.x : 0.5);
             item.y = clamp01(typeof item.y === "number" ? item.y : 0.5);
+            if (!item.positionSpace) item.positionSpace = "viewport";
             delete item.target;
         }
         return item;
+    }
+
+    function annotationVisibleForCurrentView(annotation) {
+        if (!annotation.viewId) return true;
+        const active = getActiveViewId();
+        if (!active) return true;
+        return annotation.viewId === active;
     }
 
     function readStoredAnnotations() {
@@ -189,6 +228,68 @@
         if (value < 0) return 0;
         if (value > 1) return 1;
         return value;
+    }
+
+    /** 当前视图所在的主滚动容器（如 main 内容区） */
+    function getAnnotationScrollRoot() {
+        const activeView = document.querySelector(".view-section.active");
+        let el = activeView || document.querySelector("main");
+        while (el && el !== document.body) {
+            const style = window.getComputedStyle(el);
+            const oy = style.overflowY;
+            const ox = style.overflowX;
+            const scrollableY = (oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight + 1;
+            const scrollableX = (ox === "auto" || ox === "scroll") && el.scrollWidth > el.clientWidth + 1;
+            if (scrollableY || scrollableX) return el;
+            el = el.parentElement;
+        }
+        return document.scrollingElement || document.documentElement;
+    }
+
+    function getScrollContentMetrics(root) {
+        const contentWidth = Math.max(root.scrollWidth, root.clientWidth, 1);
+        const contentHeight = Math.max(root.scrollHeight, root.clientHeight, 1);
+        return { contentWidth, contentHeight };
+    }
+
+    function clientToContentRatio(clientX, clientY, root) {
+        const scrollRoot = root || getAnnotationScrollRoot();
+        const rect = scrollRoot.getBoundingClientRect();
+        const { contentWidth, contentHeight } = getScrollContentMetrics(scrollRoot);
+        const contentX = scrollRoot.scrollLeft + (clientX - rect.left);
+        const contentY = scrollRoot.scrollTop + (clientY - rect.top);
+        return {
+            x: clamp01(contentX / contentWidth),
+            y: clamp01(contentY / contentHeight)
+        };
+    }
+
+    function viewportRectFromContentRatio(annotation) {
+        const root = getAnnotationScrollRoot();
+        const rect = root.getBoundingClientRect();
+        const { contentWidth, contentHeight } = getScrollContentMetrics(root);
+        const contentX = annotation.x * contentWidth;
+        const contentY = annotation.y * contentHeight;
+        const viewportLeft = rect.left + contentX - root.scrollLeft;
+        const viewportTop = rect.top + contentY - root.scrollTop;
+        const hidden =
+            viewportTop < rect.top - 48 ||
+            viewportTop > rect.bottom + 48 ||
+            viewportLeft < rect.left - 64 ||
+            viewportLeft > rect.right + 64;
+        return {
+            top: viewportTop - 12,
+            left: viewportLeft - 18,
+            width: 36,
+            height: 24,
+            hidden
+        };
+    }
+
+    function viewportRectFromViewportRatio(annotation) {
+        const x = Math.round(annotation.x * window.innerWidth);
+        const y = Math.round(annotation.y * window.innerHeight);
+        return { top: y - 12, left: x - 18, width: 36, height: 24, hidden: false };
     }
 
     function getAnnotationById(id) {
@@ -250,9 +351,10 @@
 
     function dotRectByAnnotation(annotation) {
         if (annotation.anchorType === "absolute") {
-            const x = Math.round(annotation.x * window.innerWidth);
-            const y = Math.round(annotation.y * window.innerHeight);
-            return { top: y - 12, left: x - 18, width: 36, height: 24 };
+            if (annotation.positionSpace === "content") {
+                return viewportRectFromContentRatio(annotation);
+            }
+            return viewportRectFromViewportRatio(annotation);
         }
 
         const target = document.querySelector(annotation.target || "");
@@ -263,7 +365,8 @@
             top: Math.max(8, rect.top - 10),
             left: Math.min(window.innerWidth - 52, Math.max(8, rect.right - 18)),
             width: 36,
-            height: 24
+            height: 24,
+            hidden: false
         };
     }
 
@@ -280,7 +383,10 @@
                 <span>${annotation.title || "模块标注"}</span>
             </div>
             <div class="ann-card-field"><span class="ann-card-label">类型</span>${formatTypesDisplay(annotation)}</div>
-            <div class="ann-card-field"><span class="ann-card-label">标准</span>${annotation.spec || "-"}</div>
+            <div class="ann-card-field ann-card-field-block">
+                <span class="ann-card-label">标准</span>
+                <div class="ann-card-multiline">${escapeHtml(annotation.spec || "-")}</div>
+            </div>
         `;
         if (targetEl) targetEl.classList.add("ann-target-highlight");
         return card;
@@ -421,8 +527,14 @@
         if (!state.drag) return;
         const annotation = getAnnotationById(state.drag.id);
         if (!annotation) return;
-        annotation.x = clamp01(clientX / window.innerWidth);
-        annotation.y = clamp01(clientY / window.innerHeight);
+        if (annotation.positionSpace === "content") {
+            const coords = clientToContentRatio(clientX, clientY);
+            annotation.x = coords.x;
+            annotation.y = coords.y;
+        } else {
+            annotation.x = clamp01(clientX / window.innerWidth);
+            annotation.y = clamp01(clientY / window.innerHeight);
+        }
         state.drag.moved = true;
         reflow();
     }
@@ -452,8 +564,12 @@
         if (!state.enabled || !dom.overlay) return;
 
         state.dots.forEach(({ annotation, dot }) => {
+            if (!annotationVisibleForCurrentView(annotation)) {
+                dot.style.display = "none";
+                return;
+            }
             const rect = dotRectByAnnotation(annotation);
-            if (!rect) {
+            if (!rect || rect.hidden) {
                 dot.style.display = "none";
                 return;
             }
@@ -469,6 +585,11 @@
                 dom.card.style.left = `${pos.left}px`;
             }
         });
+
+        if (state.activeId && dom.card) {
+            const ann = getAnnotationById(state.activeId);
+            if (ann && !annotationVisibleForCurrentView(ann)) closeCard();
+        }
     }
 
     function renderDots(keepActiveId) {
@@ -597,11 +718,14 @@
     }
 
     function addAnnotationAt(clientX, clientY) {
+        const coords = clientToContentRatio(clientX, clientY);
         const annotation = normalizeAnnotation({
             id: buildNextId(state.annotations),
             anchorType: "absolute",
-            x: clamp01(clientX / window.innerWidth),
-            y: clamp01(clientY / window.innerHeight),
+            positionSpace: "content",
+            viewId: getActiveViewId() || "view-policy-list",
+            x: coords.x,
+            y: coords.y,
             title: "新批注",
             types: ["交互"],
             spec: "",
@@ -695,6 +819,8 @@
         bindEvents();
 
         state.annotations = await loadAnnotations();
+        state.annotations = state.annotations.map((a) => normalizeAnnotation(a));
+        persistAnnotations();
         renderDots();
 
         const storedEnabled = localStorage.getItem(STORAGE_ENABLED_KEY);
