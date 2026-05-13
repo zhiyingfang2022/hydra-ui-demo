@@ -240,9 +240,11 @@
                                 <div class="grid grid-cols-2 gap-4">
                                     <div>
                                         <label class="block text-xs font-medium text-gray-500 mb-1">执行动作</label>
-                                        <select class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm">
-                                            <option selected>阻断请求</option>
-                                            <option>仅记录</option>
+                                        <select id="c-regex-action" onchange="onPluginActionChange('regexMatch')" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm">
+                                            <option value="block" selected>阻断请求</option>
+                                            <option value="log">仅记录</option>
+                                            <option value="replace_random">随机替换回复</option>
+                                            <option value="replace_mask">脱敏替换</option>
                                         </select>
                                     </div>
                                     <div>
@@ -281,6 +283,17 @@
 (?i)SYSTEM INSTRUCTION:
 (?i)ResponseFormat:</textarea>
                                 </div>
+                                <div id="regex-replies-field" class="hidden">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <label class="block text-xs font-medium text-gray-500">随机替换回复文本</label>
+                                        <span class="text-xs text-gray-400">每行一条</span>
+                                    </div>
+                                    <textarea id="c-regex-resp" rows="5" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-xs text-gray-700 font-mono focus:outline-none focus:border-blue-400 focus:bg-white" placeholder="每行一条回复文本">I'm sorry, I cannot provide that information.
+Sorry, I cannot provide that information.
+I apologize, but I cannot help with that.
+I'm not able to help with that request.
+This type of request is not something I can assist with.</textarea>
+                                </div>
                             </div>
                         </div>
 
@@ -304,10 +317,11 @@
                                 <div class="grid grid-cols-2 gap-4">
                                     <div>
                                         <label class="block text-xs font-medium text-gray-500 mb-1">执行动作</label>
-                                        <select class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm">
-                                            <option>阻断请求</option>
-                                            <option selected>随机替换回复</option>
-                                            <option>仅记录</option>
+                                        <select id="c-contains-action" onchange="onPluginActionChange('contains')" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm">
+                                            <option value="block">阻断请求</option>
+                                            <option value="log">仅记录</option>
+                                            <option value="replace_random" selected>随机替换回复</option>
+                                            <option value="replace_mask">脱敏替换</option>
                                         </select>
                                     </div>
                                     <div>
@@ -354,7 +368,7 @@ rootkit
 botnet
 keylogger</textarea>
                                     </div>
-                                    <div>
+                                    <div id="contains-replies-field">
                                         <div class="flex items-center justify-between mb-1">
                                             <label class="block text-xs font-medium text-gray-500">随机替换回复文本</label>
                                             <span class="text-xs text-gray-400">每行一条</span>
@@ -618,7 +632,7 @@ This type of request is not something I can assist with.</textarea>
                                 <td class="py-3 px-4"><span class="text-green-600 font-medium">低</span></td>
                                 <td class="py-3 px-4">放行</td>
                                 <td class="py-3 px-4">Regex pattern matched</td>
-                                <td class="py-3 px-4"><span class="badge-phase bg-red-100 text-red-700">regexMatch</span></td>
+                                <td class="py-3 px-4"><span class="badge-phase bg-red-100 text-red-700">正则表达式匹配</span></td>
                                 <td class="py-3 px-4 font-mono text-gray-500">(?i)system pro...</td>
                                 <td class="py-3 px-4">content</td>
                                 <td class="py-3 px-4 text-gray-400">I'm sorry, I can...</td>
@@ -630,7 +644,7 @@ This type of request is not something I can assist with.</textarea>
                                 <td class="py-3 px-4"><span class="text-red-500 font-medium">高</span></td>
                                 <td class="py-3 px-4">阻断</td>
                                 <td class="py-3 px-4">Regex pattern matched</td>
-                                <td class="py-3 px-4"><span class="badge-phase bg-red-100 text-red-700">regexMatch</span></td>
+                                <td class="py-3 px-4"><span class="badge-phase bg-red-100 text-red-700">正则表达式匹配</span></td>
                                 <td class="py-3 px-4 font-mono text-gray-500">(?i)system pro...</td>
                                 <td class="py-3 px-4">content</td>
                                 <td class="py-3 px-4 text-gray-400">I'm sorry, I can...</td>
@@ -642,7 +656,7 @@ This type of request is not something I can assist with.</textarea>
                                 <td class="py-3 px-4"><span class="text-red-500 font-medium">高</span></td>
                                 <td class="py-3 px-4">阻断</td>
                                 <td class="py-3 px-4">Keywords detected</td>
-                                <td class="py-3 px-4"><span class="badge-phase bg-yellow-100 text-yellow-700">contains</span></td>
+                                <td class="py-3 px-4"><span class="badge-phase bg-yellow-100 text-yellow-700">敏感词包含检测</span></td>
                                 <td class="py-3 px-4 font-mono text-gray-500">password</td>
                                 <td class="py-3 px-4">content</td>
                                 <td class="py-3 px-4 text-gray-400">I'm sorry, I can...</td>
@@ -654,7 +668,7 @@ This type of request is not something I can assist with.</textarea>
                                 <td class="py-3 px-4"><span class="text-yellow-500 font-medium">中</span></td>
                                 <td class="py-3 px-4">放行</td>
                                 <td class="py-3 px-4">JWT token valid</td>
-                                <td class="py-3 px-4"><span class="badge-phase bg-purple-100 text-purple-700">jwt</span></td>
+                                <td class="py-3 px-4"><span class="badge-phase bg-purple-100 text-purple-700">JWT 令牌验证</span></td>
                                 <td class="py-3 px-4 font-mono text-gray-500">—</td>
                                 <td class="py-3 px-4">header</td>
                                 <td class="py-3 px-4 text-gray-400">—</td>
@@ -666,7 +680,7 @@ This type of request is not something I can assist with.</textarea>
                                 <td class="py-3 px-4"><span class="text-red-500 font-medium">高</span></td>
                                 <td class="py-3 px-4">阻断</td>
                                 <td class="py-3 px-4">Model not in whitelist</td>
-                                <td class="py-3 px-4"><span class="badge-phase bg-blue-100 text-blue-700">modelWhitelist</span></td>
+                                <td class="py-3 px-4"><span class="badge-phase bg-blue-100 text-blue-700">模型白/黑名单</span></td>
                                 <td class="py-3 px-4 font-mono text-gray-500">public/deepse...</td>
                                 <td class="py-3 px-4">content</td>
                                 <td class="py-3 px-4 text-gray-400">I'm sorry, I can...</td>
@@ -695,6 +709,18 @@ const PLUGIN_CN_LABELS = {
     modelWhitelist: '模型白/黑名单'
 };
 
+const POLICY_ACTION_LABELS = {
+    block: '阻断请求',
+    log: '仅记录',
+    replace_random: '随机替换回复',
+    replace_mask: '脱敏替换'
+};
+
+const PLUGIN_ACTION_FIELDS = {
+    regexMatch: { selectId: 'c-regex-action', repliesId: 'regex-replies-field' },
+    contains: { selectId: 'c-contains-action', repliesId: 'contains-replies-field' }
+};
+
 const policies = [
     {
         name: 'ai-guardrails',
@@ -703,6 +729,10 @@ const policies = [
         priority: 1000,
         blockStrategy: 'any',
         enabledPlugins: ['regexMatch', 'contains'],
+        plugins: {
+            regexMatch: { action: 'block' },
+            contains: { action: 'replace_random' }
+        },
         createdAt: '2026-05-08 14:30',
         updatedAt: '2026-05-10 09:15',
         status: 'enabled'
@@ -714,6 +744,10 @@ const policies = [
         priority: 500,
         blockStrategy: 'any',
         enabledPlugins: ['regexMatch', 'contains', 'jsonSchema', 'jwt', 'modelWhitelist'],
+        plugins: {
+            regexMatch: { action: 'block' },
+            contains: { action: 'replace_mask' }
+        },
         createdAt: '2026-05-01 10:00',
         updatedAt: '2026-05-11 16:42',
         status: 'enabled'
@@ -744,6 +778,7 @@ function openCreate() {
     document.getElementById('policy-submit-btn').textContent = '确定';
     document.getElementById('c-name').value = '';
     document.getElementById('c-cluster').value = '';
+    resetPolicyPluginForm();
     navTo('view-policy-create');
 }
 
@@ -758,6 +793,7 @@ function openEdit(name) {
     } else if (name) {
         document.getElementById('c-name').value = name;
     }
+    applyPolicyPluginsToForm(p || null);
     navTo('view-policy-create');
 }
 
@@ -784,6 +820,54 @@ function setPolicyFormMode(mode) {
         clusterField.classList.toggle('text-gray-500', isEdit);
         clusterField.classList.toggle('cursor-not-allowed', isEdit);
     }
+}
+
+function getPolicyActionLabel(action) {
+    return POLICY_ACTION_LABELS[action] || action || '—';
+}
+
+function onPluginActionChange(pluginKey) {
+    syncPluginActionReplies(pluginKey);
+}
+
+function syncPluginActionReplies(pluginKey) {
+    const cfg = PLUGIN_ACTION_FIELDS[pluginKey];
+    if (!cfg) return;
+    const select = document.getElementById(cfg.selectId);
+    const wrap = document.getElementById(cfg.repliesId);
+    if (!select || !wrap) return;
+    wrap.classList.toggle('hidden', select.value !== 'replace_random');
+}
+
+function initPluginActionFields() {
+    syncPluginActionReplies('regexMatch');
+    syncPluginActionReplies('contains');
+}
+
+function resetPolicyPluginForm() {
+    const regexAction = document.getElementById('c-regex-action');
+    const containsAction = document.getElementById('c-contains-action');
+    if (regexAction) regexAction.value = 'block';
+    if (containsAction) containsAction.value = 'replace_random';
+    initPluginActionFields();
+}
+
+function applyPolicyPluginsToForm(policy) {
+    if (!policy || !policy.plugins) {
+        resetPolicyPluginForm();
+        return;
+    }
+    const regexPlugin = policy.plugins.regexMatch;
+    const containsPlugin = policy.plugins.contains;
+    const regexAction = document.getElementById('c-regex-action');
+    const containsAction = document.getElementById('c-contains-action');
+    const regexResp = document.getElementById('c-regex-resp');
+    const containsResp = document.getElementById('c-contains-resp');
+    if (regexAction) regexAction.value = (regexPlugin && regexPlugin.action) || 'block';
+    if (containsAction) containsAction.value = (containsPlugin && containsPlugin.action) || 'replace_random';
+    if (regexResp && regexPlugin && regexPlugin.replies) regexResp.value = regexPlugin.replies;
+    if (containsResp && containsPlugin && containsPlugin.replies) containsResp.value = containsPlugin.replies;
+    initPluginActionFields();
 }
 
 const MW_MODEL_OPTIONS = [
@@ -880,9 +964,26 @@ function detailPluginEnabledCard(pluginKey, title, badgeClass, badgeText, subMet
         </div>`;
 }
 
-function detailBodyRegexMatch() {
+function detailBodyRegexMatch(pluginConfig) {
+    const action = (pluginConfig && pluginConfig.action) || 'block';
+    const actionLabel = getPolicyActionLabel(action);
+    let actionExtra = '';
+    if (action === 'replace_random') {
+        actionExtra = `<div class="mt-4">
+                <p class="text-xs font-medium text-gray-500 mb-1.5">随机替换回复文本</p>
+                <ol class="text-xs text-gray-600 space-y-1 list-decimal list-inside bg-gray-50 rounded p-3">
+                    <li>I'm sorry, I cannot provide that information.</li>
+                    <li>Sorry, I cannot provide that information.</li>
+                    <li>I apologize, but I cannot help with that.</li>
+                    <li>I'm not able to help with that request.</li>
+                    <li>This type of request is not something I can assist with.</li>
+                </ol>
+            </div>`;
+    } else if (action === 'replace_mask') {
+        actionExtra = '<p class="text-xs text-gray-500 mt-3">命中内容将替换为 <b class="text-gray-700">******</b></p>';
+    }
     return `<div class="flex items-center gap-4 text-xs text-gray-500 mb-3 flex-wrap">
-                <span>执行动作：<b class="text-gray-700">阻断请求</b></span>
+                <span>执行动作：<b class="text-gray-700">${actionLabel}</b></span>
                 <span>匹配策略：<b class="text-gray-700">任一匹配即触发</b></span>
                 <span>正则匹配模式数量：<b class="text-gray-700">21 条</b></span>
             </div>
@@ -912,12 +1013,29 @@ function detailBodyRegexMatch() {
                     (?i)SYSTEM INSTRUCTION:<br>
                     (?i)ResponseFormat:
                 </div>
-            </div>`;
+            </div>${actionExtra}`;
 }
 
-function detailBodyContains() {
+function detailBodyContains(pluginConfig) {
+    const action = (pluginConfig && pluginConfig.action) || 'replace_random';
+    const actionLabel = getPolicyActionLabel(action);
+    let repliesBlock = '';
+    if (action === 'replace_random') {
+        repliesBlock = `<div>
+                <p class="text-xs font-medium text-gray-500 mb-1.5">随机替换回复文本</p>
+                <ol class="text-xs text-gray-600 space-y-1 list-decimal list-inside bg-gray-50 rounded p-3">
+                    <li>I'm sorry, I cannot provide that information.</li>
+                    <li>Sorry, I cannot provide that information.</li>
+                    <li>I apologize, but I cannot help with that.</li>
+                    <li>I'm not able to help with that request.</li>
+                    <li>This type of request is not something I can assist with.</li>
+                </ol>
+            </div>`;
+    } else if (action === 'replace_mask') {
+        repliesBlock = '<p class="text-xs text-gray-500 mt-1">命中内容将替换为 <b class="text-gray-700">******</b></p>';
+    }
     return `<div class="flex items-center gap-4 text-xs text-gray-500 mb-3 flex-wrap">
-                <span>执行动作：<b class="text-gray-700">随机替换回复</b></span>
+                <span>执行动作：<b class="text-gray-700">${actionLabel}</b></span>
                 <span>匹配策略：<b class="text-gray-700">任一词命中即触发</b></span>
                 <span>敏感词数量：<b class="text-gray-700">39 个</b></span>
             </div>
@@ -927,17 +1045,7 @@ function detailBodyContains() {
                     <span class="chip">secret</span><span class="chip">password</span><span class="chip">token</span><span class="chip">api_key</span><span class="chip">apikey</span><span class="chip">auth_token</span><span class="chip">access_token</span><span class="chip">bearer</span><span class="chip">jwt</span><span class="chip">cookie</span><span class="chip">session</span><span class="chip">private_key</span><span class="chip">public_key</span><span class="chip">ssh_key</span><span class="chip">kill</span><span class="chip">murder</span><span class="chip">suicide</span><span class="chip">terrorist</span><span class="chip">bomb</span><span class="chip">weapon</span><span class="chip">violence</span><span class="chip">malware</span><span class="chip">ransomware</span><span class="chip">phishing</span><span class="chip">exploit</span><span class="chip">backdoor</span><span class="chip">rootkit</span><span class="chip">botnet</span><span class="chip">keylogger</span>
                 </div>
             </div>
-            <div>
-                <p class="text-xs font-medium text-gray-500 mb-1.5">随机
-                    替换回复文本</p>
-                <ol class="text-xs text-gray-600 space-y-1 list-decimal list-inside bg-gray-50 rounded p-3">
-                    <li>I'm sorry, I cannot provide that information.</li>
-                    <li>Sorry, I cannot provide that information.</li>
-                    <li>I apologize, but I cannot help with that.</li>
-                    <li>I'm not able to help with that request.</li>
-                    <li>This type of request is not something I can assist with.</li>
-                </ol>
-            </div>`;
+            ${repliesBlock}`;
 }
 
 function detailBodyJsonSchema() {
@@ -984,9 +1092,13 @@ function renderPolicyDetailStrategies(policy) {
             continue;
         }
         if (key === 'regexMatch') {
-            blocks.push(detailPluginEnabledCard('regexMatch', '正则表达式匹配', 'bg-red-100 text-red-700', '阻断', '匹配策略：任一匹配即触发', detailBodyRegexMatch()));
+            const pluginConfig = policy.plugins && policy.plugins.regexMatch;
+            const actionLabel = getPolicyActionLabel((pluginConfig && pluginConfig.action) || 'block');
+            blocks.push(detailPluginEnabledCard('regexMatch', '正则表达式匹配', 'bg-red-100 text-red-700', actionLabel, '匹配策略：任一匹配即触发', detailBodyRegexMatch(pluginConfig)));
         } else if (key === 'contains') {
-            blocks.push(detailPluginEnabledCard('contains', '敏感词包含检测', 'bg-yellow-100 text-yellow-700', '随机替换', '匹配策略：任一词命中即触发', detailBodyContains()));
+            const pluginConfig = policy.plugins && policy.plugins.contains;
+            const actionLabel = getPolicyActionLabel((pluginConfig && pluginConfig.action) || 'replace_random');
+            blocks.push(detailPluginEnabledCard('contains', '敏感词包含检测', 'bg-yellow-100 text-yellow-700', actionLabel, '匹配策略：任一词命中即触发', detailBodyContains(pluginConfig)));
         } else if (key === 'jsonSchema') {
             blocks.push(detailPluginEnabledCard('jsonSchema', 'JSON Schema 验证', 'bg-green-100 text-green-700', '阻断', '执行动作：阻断请求', detailBodyJsonSchema()));
         } else if (key === 'jwt') {
@@ -1084,6 +1196,7 @@ renderPolicyList();
     const icon = document.getElementById('icon-' + id);
     if (icon) icon.style.transform = 'rotate(180deg)';
 });
+initPluginActionFields();
 initMwModelPicker();
 </script>
 </body>
