@@ -6,6 +6,8 @@
     <title>DaoCloud - 安全与策略管理</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="assets/annotation/annotation.css">
+    <script defer src="assets/annotation/annotation.js"></script>
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
         .sidebar-item:hover { background-color: #f3f4f6; }
@@ -46,6 +48,36 @@
 
         /* Readonly badge */
         .badge-phase { font-size: 11px; padding: 1px 7px; border-radius: 3px; font-weight: 600; letter-spacing: 0.03em; }
+
+        /* 策略说明（创建/编辑页） */
+        .plugin-help-anchor { position: relative; flex-shrink: 0; }
+        .plugin-help-popover {
+            pointer-events: none;
+            position: absolute;
+            z-index: 60;
+            left: 0;
+            top: 100%;
+            margin-top: 6px;
+            width: 18rem;
+            max-width: min(18rem, calc(100vw - 2rem));
+            padding: 0.6rem 0.75rem;
+            border-radius: 6px;
+            border: 1px solid #e5e7eb;
+            background: #fff;
+            box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+            font-size: 12px;
+            line-height: 1.45;
+            color: #4b5563;
+            white-space: normal;
+            visibility: hidden;
+            opacity: 0;
+            transition: opacity 0.15s ease;
+        }
+        .plugin-help-anchor:hover .plugin-help-popover,
+        .plugin-help-anchor:focus-within .plugin-help-popover {
+            visibility: visible;
+            opacity: 1;
+        }
     </style>
 </head>
 <body class="h-screen flex flex-col overflow-hidden bg-[#f5f6f8]">
@@ -109,29 +141,20 @@
         <!-- 视图1: 策略列表                -->
         <!-- ============================= -->
         <div id="view-policy-list" class="view-section active p-6">
-            <div class="flex items-center gap-3 mb-4">
+            <div class="flex items-center gap-3 mb-4" data-anno-id="policy-list-title">
                 <h1 class="text-xl font-bold text-gray-800">策略管理</h1>
             </div>
-            <div class="bg-white rounded border border-gray-200 shadow-sm">
+            <div class="bg-white rounded border border-gray-200 shadow-sm" data-anno-id="policy-list-card">
                 <div class="p-4 flex justify-between items-center border-b border-gray-100">
                     <div class="flex items-center gap-3 flex-wrap flex-1 min-w-0">
-                        <div class="flex items-center border border-gray-300 rounded overflow-hidden text-sm flex-shrink-0">
-                            <span class="bg-gray-50 px-3 py-1.5 border-r border-gray-300 text-gray-600">集群</span>
-                            <select id="policy-filter-cluster" onchange="renderPolicyList()" class="px-3 py-1.5 outline-none bg-white min-w-[100px]">
-                                <option value="">全部</option>
-                                <option value="test-19">test-19</option>
-                                <option value="prod-01">prod-01</option>
-                                <option value="staging-02">staging-02</option>
-                            </select>
-                        </div>
                         <div class="relative w-72 min-w-[180px]">
                             <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-gray-400 text-sm"></i>
-                            <input id="policy-search-name" type="text" placeholder="输入策略名称搜索" oninput="renderPolicyList()" class="w-full bg-gray-50 border border-gray-200 rounded-full py-1.5 pl-9 pr-4 text-sm focus:outline-none focus:border-blue-500">
+                            <input id="policy-search-name" data-anno-id="policy-search-input" type="text" placeholder="输入集群名称搜索" oninput="renderPolicyList()" class="w-full bg-gray-50 border border-gray-200 rounded-full py-1.5 pl-9 pr-4 text-sm focus:outline-none focus:border-blue-500">
                         </div>
                     </div>
                     <div class="flex items-center gap-4">
                         <i class="fa-solid fa-rotate-right text-gray-500 cursor-pointer hover:text-blue-600" onclick="renderPolicyList()" title="刷新"></i>
-                        <button onclick="openCreate()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded text-sm transition-colors">
+                        <button onclick="openCreate()" class="hidden bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded text-sm transition-colors">
                             创建策略
                         </button>
                     </div>
@@ -140,7 +163,6 @@
                     <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
-                                <th class="py-3 px-4 font-normal">策略名称</th>
                                 <th class="py-3 px-4 font-normal">集群</th>
                                 <th class="py-3 px-4 font-normal">已启用策略</th>
                                 <th class="py-3 px-4 font-normal">创建时间</th>
@@ -173,12 +195,12 @@
                         <i class="fa-solid fa-circle-info text-blue-500 text-sm"></i> 基本信息
                     </h2>
                     <div class="max-w-sm space-y-4">
-                        <div>
+                        <div id="policy-name-field">
                             <label class="block text-sm font-medium text-gray-700 mb-1">策略名称 <span class="text-red-500">*</span></label>
                             <input id="c-name" type="text" placeholder="请输入策略名称" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-sm focus:outline-none focus:border-blue-500 focus:bg-white">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">选择集群 <span class="text-red-500">*</span></label>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">集群</label>
                             <select id="c-cluster" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
                                 <option value="">请选择集群</option>
                                 <option value="test-19">test-19</option>
@@ -199,15 +221,18 @@
                     <div class="space-y-3" id="create-plugins">
 
                         <!-- regexMatch -->
-                        <div class="border border-gray-200 rounded-lg overflow-hidden" id="plugin-regexMatch">
-                            <div class="flex items-center justify-between px-4 py-3 bg-gray-50 cursor-pointer select-none" onclick="togglePlugin('regexMatch')">
-                                <div class="flex items-center gap-3">
+                        <div class="border border-gray-200 rounded-lg overflow-visible" id="plugin-regexMatch" data-anno-id="policy-plugin-regex">
+                            <div class="flex items-center justify-between px-4 py-3 bg-gray-50 cursor-pointer select-none rounded-t-lg" onclick="togglePlugin('regexMatch')">
+                                <div class="flex items-center gap-3 flex-wrap">
                                     <label class="toggle-switch" onclick="event.stopPropagation()">
                                         <input type="checkbox" id="en-regexMatch" onchange="onPluginToggle('regexMatch')" checked>
                                         <span class="toggle-slider"></span>
                                     </label>
                                     <span class="font-medium text-sm text-gray-800">正则表达式匹配策略</span>
-                                    <span class="badge-phase bg-red-100 text-red-700">阻断</span>
+                                    <span class="plugin-help-anchor inline-flex" onclick="event.stopPropagation()" tabindex="0">
+                                        <i class="fa-solid fa-circle-question text-[14px] text-gray-400 hover:text-blue-600 cursor-help" title="策略说明"></i>
+                                        <span class="plugin-help-popover" role="tooltip">对用户输入（或指定字段）按行匹配正则表达式；任一或全部命中时触发，用于识别越狱话术、系统指令注入等风险模式，并按执行动作处理（如阻断或仅记录）。</span>
+                                    </span>
                                 </div>
                                 <i class="fa-solid fa-chevron-down text-gray-400 text-xs transition-transform" id="icon-regexMatch"></i>
                             </div>
@@ -225,13 +250,6 @@
                                         <select class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm">
                                             <option selected>任一匹配即触发</option>
                                             <option>全部匹配才触发</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-medium text-gray-500 mb-1">检查推理字段</label>
-                                        <select class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm">
-                                            <option value="false" selected>否</option>
-                                            <option value="true">是</option>
                                         </select>
                                     </div>
                                 </div>
@@ -267,15 +285,18 @@
                         </div>
 
                         <!-- contains -->
-                        <div class="border border-gray-200 rounded-lg overflow-hidden" id="plugin-contains">
-                            <div class="flex items-center justify-between px-4 py-3 bg-gray-50 cursor-pointer select-none" onclick="togglePlugin('contains')">
-                                <div class="flex items-center gap-3">
+                        <div class="border border-gray-200 rounded-lg overflow-visible" id="plugin-contains">
+                            <div class="flex items-center justify-between px-4 py-3 bg-gray-50 cursor-pointer select-none rounded-t-lg" onclick="togglePlugin('contains')">
+                                <div class="flex items-center gap-3 flex-wrap">
                                     <label class="toggle-switch" onclick="event.stopPropagation()">
                                         <input type="checkbox" id="en-contains" onchange="onPluginToggle('contains')" checked>
                                         <span class="toggle-slider"></span>
                                     </label>
                                     <span class="font-medium text-sm text-gray-800">敏感词包含检测策略</span>
-                                    <span class="badge-phase bg-yellow-100 text-yellow-700">随机替换</span>
+                                    <span class="plugin-help-anchor inline-flex" onclick="event.stopPropagation()" tabindex="0">
+                                        <i class="fa-solid fa-circle-question text-[14px] text-gray-400 hover:text-blue-600 cursor-help" title="策略说明"></i>
+                                        <span class="plugin-help-popover" role="tooltip">检测输入中是否包含配置的敏感词列表；支持「任一词命中」或「全部词命中」等匹配策略，命中后可阻断、随机替换回复或仅记录，用于合规与内容安全。</span>
+                                    </span>
                                 </div>
                                 <i class="fa-solid fa-chevron-down text-gray-400 text-xs transition-transform" id="icon-contains"></i>
                             </div>
@@ -290,21 +311,10 @@
                                         </select>
                                     </div>
                                     <div>
-                                        <label class="block text-xs font-medium text-gray-500 mb-1">匹配算符</label>
+                                        <label class="block text-xs font-medium text-gray-500 mb-1">匹配策略</label>
                                         <select class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm">
                                             <option selected>任一词命中即触发</option>
                                             <option>全部词命中才触发</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-medium text-gray-500 mb-1">脱敏字符</label>
-                                        <input type="text" value="******" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm focus:outline-none focus:border-blue-400 focus:bg-white">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-medium text-gray-500 mb-1">检查推理字段</label>
-                                        <select class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm">
-                                            <option value="false" selected>否</option>
-                                            <option value="true">是</option>
                                         </select>
                                     </div>
                                 </div>
@@ -346,7 +356,7 @@ keylogger</textarea>
                                     </div>
                                     <div>
                                         <div class="flex items-center justify-between mb-1">
-                                            <label class="block text-xs font-medium text-gray-500">替换回复文本</label>
+                                            <label class="block text-xs font-medium text-gray-500">随机替换回复文本</label>
                                             <span class="text-xs text-gray-400">每行一条</span>
                                         </div>
                                         <textarea id="c-contains-resp" rows="7" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-xs text-gray-700 font-mono focus:outline-none focus:border-blue-400 focus:bg-white">I'm sorry, I cannot provide that information.
@@ -360,15 +370,18 @@ This type of request is not something I can assist with.</textarea>
                         </div>
 
                         <!-- jsonSchema -->
-                        <div class="border border-gray-200 rounded-lg overflow-hidden opacity-60" id="plugin-jsonSchema">
-                            <div class="flex items-center justify-between px-4 py-3 bg-gray-50 cursor-pointer select-none" onclick="togglePlugin('jsonSchema')">
-                                <div class="flex items-center gap-3">
+                        <div class="border border-gray-200 rounded-lg overflow-visible opacity-60" id="plugin-jsonSchema">
+                            <div class="flex items-center justify-between px-4 py-3 bg-gray-50 cursor-pointer select-none rounded-t-lg" onclick="togglePlugin('jsonSchema')">
+                                <div class="flex items-center gap-3 flex-wrap">
                                     <label class="toggle-switch" onclick="event.stopPropagation()">
                                         <input type="checkbox" id="en-jsonSchema" onchange="onPluginToggle('jsonSchema')">
                                         <span class="toggle-slider"></span>
                                     </label>
                                     <span class="font-medium text-sm text-gray-800">JSON Schema 验证策略</span>
-                                    <span class="badge-phase bg-gray-100 text-gray-500">未启用</span>
+                                    <span class="plugin-help-anchor inline-flex" onclick="event.stopPropagation()" tabindex="0">
+                                        <i class="fa-solid fa-circle-question text-[14px] text-gray-400 hover:text-blue-600 cursor-help" title="策略说明"></i>
+                                        <span class="plugin-help-popover" role="tooltip">按 JSON Schema 校验请求体结构（字段类型、必填项等）；不符合约定时拒绝请求或仅记审计日志，用于约束 API 入参格式、降低异常与滥用风险。</span>
+                                    </span>
                                 </div>
                                 <i class="fa-solid fa-chevron-right text-gray-400 text-xs transition-transform" id="icon-jsonSchema"></i>
                             </div>
@@ -380,23 +393,22 @@ This type of request is not something I can assist with.</textarea>
                                         <option>仅记录</option>
                                     </select>
                                 </div>
-                                <div>
-                                    <label class="block text-xs font-medium text-gray-500 mb-1">JSON Schema 内容</label>
-                                    <textarea rows="4" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-xs font-mono focus:outline-none focus:border-blue-400 focus:bg-white" placeholder="填写 JSON Schema 定义"></textarea>
-                                </div>
                             </div>
                         </div>
 
                         <!-- jwt -->
-                        <div class="border border-gray-200 rounded-lg overflow-hidden opacity-60" id="plugin-jwt">
-                            <div class="flex items-center justify-between px-4 py-3 bg-gray-50 cursor-pointer select-none" onclick="togglePlugin('jwt')">
-                                <div class="flex items-center gap-3">
+                        <div class="border border-gray-200 rounded-lg overflow-visible opacity-60" id="plugin-jwt">
+                            <div class="flex items-center justify-between px-4 py-3 bg-gray-50 cursor-pointer select-none rounded-t-lg" onclick="togglePlugin('jwt')">
+                                <div class="flex items-center gap-3 flex-wrap">
                                     <label class="toggle-switch" onclick="event.stopPropagation()">
                                         <input type="checkbox" id="en-jwt" onchange="onPluginToggle('jwt')">
                                         <span class="toggle-slider"></span>
                                     </label>
                                     <span class="font-medium text-sm text-gray-800">JWT 令牌验证策略</span>
-                                    <span class="badge-phase bg-gray-100 text-gray-500">未启用</span>
+                                    <span class="plugin-help-anchor inline-flex" onclick="event.stopPropagation()" tabindex="0">
+                                        <i class="fa-solid fa-circle-question text-[14px] text-gray-400 hover:text-blue-600 cursor-help" title="策略说明"></i>
+                                        <span class="plugin-help-popover" role="tooltip">从指定请求头读取 JWT 并校验合法性（签名、过期等）；可配置是否必须携带 Token，用于对接口访问做身份鉴权与审计。</span>
+                                    </span>
                                 </div>
                                 <i class="fa-solid fa-chevron-right text-gray-400 text-xs transition-transform" id="icon-jwt"></i>
                             </div>
@@ -418,15 +430,18 @@ This type of request is not something I can assist with.</textarea>
                         </div>
 
                         <!-- modelWhitelist -->
-                        <div class="border border-gray-200 rounded-lg overflow-hidden opacity-60" id="plugin-modelWhitelist">
-                            <div class="flex items-center justify-between px-4 py-3 bg-gray-50 cursor-pointer select-none" onclick="togglePlugin('modelWhitelist')">
-                                <div class="flex items-center gap-3">
+                        <div class="border border-gray-200 rounded-lg overflow-visible opacity-60" id="plugin-modelWhitelist">
+                            <div class="flex items-center justify-between px-4 py-3 bg-gray-50 cursor-pointer select-none rounded-t-lg" onclick="togglePlugin('modelWhitelist')">
+                                <div class="flex items-center gap-3 flex-wrap">
                                     <label class="toggle-switch" onclick="event.stopPropagation()">
                                         <input type="checkbox" id="en-modelWhitelist" onchange="onPluginToggle('modelWhitelist')">
                                         <span class="toggle-slider"></span>
                                     </label>
                                     <span class="font-medium text-sm text-gray-800">模型白 / 黑名单策略</span>
-                                    <span class="badge-phase bg-gray-100 text-gray-500">未启用</span>
+                                    <span class="plugin-help-anchor inline-flex" onclick="event.stopPropagation()" tabindex="0">
+                                        <i class="fa-solid fa-circle-question text-[14px] text-gray-400 hover:text-blue-600 cursor-help" title="策略说明"></i>
+                                        <span class="plugin-help-popover" role="tooltip">按白名单仅允许指定模型调用，或按黑名单拒绝指定模型；支持从模型列表多选与正则（如批量放行某系列模型），命中后按执行动作处理。</span>
+                                    </span>
                                 </div>
                                 <i class="fa-solid fa-chevron-right text-gray-400 text-xs transition-transform" id="icon-modelWhitelist"></i>
                             </div>
@@ -450,9 +465,27 @@ This type of request is not something I can assist with.</textarea>
                                 <div>
                                     <div class="flex items-center justify-between mb-1">
                                         <label class="block text-xs font-medium text-gray-500">模型列表</label>
-                                        <span class="text-xs text-gray-400">支持正则，每行一条</span>
+                                        <span class="text-xs text-gray-400">可多选</span>
                                     </div>
-                                    <textarea rows="4" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-xs font-mono focus:outline-none focus:border-blue-400 focus:bg-white" placeholder="每行一条，支持正则"></textarea>
+                                    <div class="relative" id="mw-model-picker">
+                                        <button type="button" onclick="toggleMwModelDropdown()" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-xs text-left flex items-center justify-between focus:outline-none focus:border-blue-400 focus:bg-white">
+                                            <span id="mw-model-picker-label" class="text-gray-500">请选择模型</span>
+                                            <i class="fa-solid fa-chevron-down text-gray-400 text-[10px]"></i>
+                                        </button>
+                                        <div id="mw-model-dropdown" class="hidden absolute z-10 mt-1 w-full max-h-40 overflow-y-auto bg-white border border-gray-200 rounded shadow-sm p-2 space-y-1">
+                                            <!-- 由 JS 渲染 -->
+                                        </div>
+                                    </div>
+                                    <div id="mw-selected-models" class="mt-2 flex flex-wrap gap-1">
+                                        <!-- 由 JS 渲染 -->
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex items-center justify-between mb-1">
+                                        <label class="block text-xs font-medium text-gray-500">模型正则表达式</label>
+                                        <span class="text-xs text-gray-400">每行一条</span>
+                                    </div>
+                                    <textarea rows="4" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-xs font-mono focus:outline-none focus:border-blue-400 focus:bg-white" placeholder="例如：public/qwen-.*">public/qwen-.*</textarea>
                                 </div>
                             </div>
                         </div>
@@ -481,19 +514,10 @@ This type of request is not something I can assist with.</textarea>
             <div class="max-w-4xl space-y-6">
                 <!-- 基本信息只读 -->
                 <div class="bg-white rounded border border-gray-200 shadow-sm p-6">
-                    <div class="flex items-center justify-between mb-4">
-                        <h2 class="text-base font-bold text-gray-800 flex items-center gap-2">
-                            <i class="fa-solid fa-circle-info text-blue-500 text-sm"></i> 基本信息
-                        </h2>
-                        <span class="flex items-center gap-1.5 text-sm text-green-600">
-                            <span class="w-2 h-2 rounded-full bg-green-500 inline-block"></span> 已启用
-                        </span>
-                    </div>
+                    <h2 class="text-base font-bold text-gray-800 mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-circle-info text-blue-500 text-sm"></i> 基本信息
+                    </h2>
                     <dl class="max-w-sm space-y-4 text-sm">
-                        <div>
-                            <dt class="text-gray-400 text-xs mb-1">策略名称</dt>
-                            <dd id="detail-policy-name" class="text-gray-800 font-medium">ai-guardrails</dd>
-                        </div>
                         <div>
                             <dt class="text-gray-400 text-xs mb-1">集群</dt>
                             <dd id="detail-cluster" class="text-gray-800">test-19</dd>
@@ -512,7 +536,6 @@ This type of request is not something I can assist with.</textarea>
                 <!-- 详情页操作 -->
                 <div class="flex justify-end gap-3 pb-6">
                     <button onclick="navTo('view-policy-list')" class="px-5 py-2 border border-gray-300 rounded text-gray-700 hover:bg-gray-50 text-sm">返回列表</button>
-                    <button onclick="openEdit(document.getElementById('detail-title').textContent)" class="px-5 py-2 border border-blue-300 text-blue-600 rounded hover:bg-blue-50 text-sm">编辑</button>
                 </div>
             </div>
         </div>
@@ -521,7 +544,7 @@ This type of request is not something I can assist with.</textarea>
         <!-- 视图4: 安全审计日志            -->
         <!-- ============================= -->
         <div id="view-audit-log" class="view-section p-6">
-            <div class="bg-white p-4 mb-4 border border-gray-200 rounded shadow-sm">
+            <div class="bg-white p-4 mb-4 border border-gray-200 rounded shadow-sm" data-anno-id="audit-filter-bar">
                 <div class="flex items-center gap-3 flex-wrap">
                     <!-- 集群筛选 -->
                     <div class="flex items-center border border-gray-300 rounded overflow-hidden text-sm">
@@ -546,22 +569,21 @@ This type of request is not something I can assist with.</textarea>
                     <!-- 搜索框 -->
                     <div class="relative flex-1 min-w-[200px] max-w-xs">
                         <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-gray-400 text-sm"></i>
-                        <input type="text" placeholder="搜索路由名称、策略类型..." class="w-full bg-gray-50 border border-gray-200 rounded-full py-1.5 pl-9 pr-4 text-sm focus:outline-none focus:border-blue-500">
+                        <input type="text" placeholder="搜索路由名称、操作、策略类型" class="w-full bg-gray-50 border border-gray-200 rounded-full py-1.5 pl-9 pr-4 text-sm focus:outline-none focus:border-blue-500">
                     </div>
                     <div class="ml-auto flex items-center gap-2">
                         <div class="flex items-center border border-gray-300 rounded overflow-hidden text-sm">
                             <span class="bg-gray-50 px-3 py-1.5 border-r border-gray-300 text-gray-600">时间</span>
                             <select class="px-3 py-1.5 outline-none bg-white min-w-[110px]">
-                                <option>最近 15 分钟</option>
-                                <option selected>最近 1 小时</option>
-                                <option>最近 24 小时</option>
+                                <option selected>最近 1 天</option>
+                                <option>最近 3 天</option>
                                 <option>最近 7 天</option>
                             </select>
                         </div>
                         <button class="border border-gray-300 rounded px-3 py-1.5 text-sm bg-gray-50 hover:bg-gray-100 flex items-center gap-2 text-gray-700">
                             <i class="fa-solid fa-rotate-right"></i> 刷新
                         </button>
-                        <button class="border border-blue-200 rounded px-3 py-1.5 text-sm bg-blue-50 hover:bg-blue-100 flex items-center gap-2 text-blue-700">
+                        <button class="border border-blue-200 rounded px-3 py-1.5 text-sm bg-blue-50 hover:bg-blue-100 flex items-center gap-2 text-blue-700" data-anno-id="audit-export-button">
                             <i class="fa-solid fa-file-export"></i> 导出
                         </button>
                     </div>
@@ -577,11 +599,11 @@ This type of request is not something I can assist with.</textarea>
                     <table class="w-full text-left border-collapse whitespace-nowrap">
                         <thead>
                             <tr class="border-b border-gray-200 text-xs text-gray-600 bg-white">
-                                <th class="py-3 px-4 font-semibold">事件</th>
-                                <th class="py-3 px-4 font-semibold">操作</th>
                                 <th class="py-3 px-4 font-semibold">集群名称</th>
                                 <th class="py-3 px-4 font-semibold">路由名称</th>
                                 <th class="py-3 px-4 font-semibold">告警级别</th>
+                                <th class="py-3 px-4 font-semibold">操作</th>
+                                <th class="py-3 px-4 font-semibold">原因</th>
                                 <th class="py-3 px-4 font-semibold">策略类型</th>
                                 <th class="py-3 px-4 font-semibold">匹配规则</th>
                                 <th class="py-3 px-4 font-semibold">内容来源</th>
@@ -591,11 +613,11 @@ This type of request is not something I can assist with.</textarea>
                         </thead>
                         <tbody class="text-xs text-gray-700">
                             <tr class="border-b border-gray-100 hover:bg-gray-50">
-                                <td class="py-3 px-4">Regex pattern matched</td>
-                                <td class="py-3 px-4">放行</td>
                                 <td class="py-3 px-4">test-19</td>
                                 <td class="py-3 px-4">public/ai-route</td>
                                 <td class="py-3 px-4"><span class="text-green-600 font-medium">低</span></td>
+                                <td class="py-3 px-4">放行</td>
+                                <td class="py-3 px-4">Regex pattern matched</td>
                                 <td class="py-3 px-4"><span class="badge-phase bg-red-100 text-red-700">regexMatch</span></td>
                                 <td class="py-3 px-4 font-mono text-gray-500">(?i)system pro...</td>
                                 <td class="py-3 px-4">content</td>
@@ -603,11 +625,11 @@ This type of request is not something I can assist with.</textarea>
                                 <td class="py-3 px-4 text-gray-400">2026-04-16 11:25</td>
                             </tr>
                             <tr class="border-b border-gray-100 hover:bg-gray-50">
-                                <td class="py-3 px-4">Regex pattern matched</td>
-                                <td class="py-3 px-4">阻断</td>
                                 <td class="py-3 px-4">test-19</td>
                                 <td class="py-3 px-4">public/ai-route</td>
                                 <td class="py-3 px-4"><span class="text-red-500 font-medium">高</span></td>
+                                <td class="py-3 px-4">阻断</td>
+                                <td class="py-3 px-4">Regex pattern matched</td>
                                 <td class="py-3 px-4"><span class="badge-phase bg-red-100 text-red-700">regexMatch</span></td>
                                 <td class="py-3 px-4 font-mono text-gray-500">(?i)system pro...</td>
                                 <td class="py-3 px-4">content</td>
@@ -615,11 +637,11 @@ This type of request is not something I can assist with.</textarea>
                                 <td class="py-3 px-4 text-gray-400">2026-04-16 11:20</td>
                             </tr>
                             <tr class="border-b border-gray-100 hover:bg-gray-50">
-                                <td class="py-3 px-4">Keywords detected</td>
-                                <td class="py-3 px-4">阻断</td>
                                 <td class="py-3 px-4">test-19</td>
                                 <td class="py-3 px-4">public/ai-route</td>
                                 <td class="py-3 px-4"><span class="text-red-500 font-medium">高</span></td>
+                                <td class="py-3 px-4">阻断</td>
+                                <td class="py-3 px-4">Keywords detected</td>
                                 <td class="py-3 px-4"><span class="badge-phase bg-yellow-100 text-yellow-700">contains</span></td>
                                 <td class="py-3 px-4 font-mono text-gray-500">password</td>
                                 <td class="py-3 px-4">content</td>
@@ -627,11 +649,11 @@ This type of request is not something I can assist with.</textarea>
                                 <td class="py-3 px-4 text-gray-400">2026-04-16 11:10</td>
                             </tr>
                             <tr class="border-b border-gray-100 hover:bg-gray-50">
-                                <td class="py-3 px-4">JWT token valid</td>
-                                <td class="py-3 px-4">放行</td>
                                 <td class="py-3 px-4">prod-01</td>
                                 <td class="py-3 px-4">public/ai-route-gpt</td>
                                 <td class="py-3 px-4"><span class="text-yellow-500 font-medium">中</span></td>
+                                <td class="py-3 px-4">放行</td>
+                                <td class="py-3 px-4">JWT token valid</td>
                                 <td class="py-3 px-4"><span class="badge-phase bg-purple-100 text-purple-700">jwt</span></td>
                                 <td class="py-3 px-4 font-mono text-gray-500">—</td>
                                 <td class="py-3 px-4">header</td>
@@ -639,11 +661,11 @@ This type of request is not something I can assist with.</textarea>
                                 <td class="py-3 px-4 text-gray-400">2026-04-16 10:55</td>
                             </tr>
                             <tr class="border-b border-gray-100 hover:bg-gray-50">
-                                <td class="py-3 px-4">Model not in whitelist</td>
-                                <td class="py-3 px-4">阻断</td>
                                 <td class="py-3 px-4">prod-01</td>
                                 <td class="py-3 px-4">public/ai-route-gpt</td>
                                 <td class="py-3 px-4"><span class="text-red-500 font-medium">高</span></td>
+                                <td class="py-3 px-4">阻断</td>
+                                <td class="py-3 px-4">Model not in whitelist</td>
                                 <td class="py-3 px-4"><span class="badge-phase bg-blue-100 text-blue-700">modelWhitelist</span></td>
                                 <td class="py-3 px-4 font-mono text-gray-500">public/deepse...</td>
                                 <td class="py-3 px-4">content</td>
@@ -658,6 +680,8 @@ This type of request is not something I can assist with.</textarea>
 
     </main>
 </div>
+
+<div id="annotation-root"></div>
 
 <script>
 // =========================================
@@ -715,6 +739,7 @@ function navTo(viewId) {
 }
 
 function openCreate() {
+    setPolicyFormMode('create');
     document.getElementById('policy-form-title').textContent = '创建策略';
     document.getElementById('policy-submit-btn').textContent = '确定';
     document.getElementById('c-name').value = '';
@@ -723,6 +748,7 @@ function openCreate() {
 }
 
 function openEdit(name) {
+    setPolicyFormMode('edit');
     document.getElementById('policy-form-title').textContent = '编辑策略';
     document.getElementById('policy-submit-btn').textContent = '保存策略';
     const p = policies.find(x => x.name === name);
@@ -739,12 +765,90 @@ function openDetail(name) {
     document.getElementById('detail-title').textContent = name;
     const p = policies.find(x => x.name === name);
     if (p) {
-        document.getElementById('detail-policy-name').textContent = p.name;
         document.getElementById('detail-cluster').textContent = p.cluster || '—';
+    } else {
+        document.getElementById('detail-cluster').textContent = '—';
     }
     renderPolicyDetailStrategies(p || null);
     navTo('view-policy-detail');
 }
+
+function setPolicyFormMode(mode) {
+    const isEdit = mode === 'edit';
+    const nameField = document.getElementById('policy-name-field');
+    const clusterField = document.getElementById('c-cluster');
+    if (nameField) nameField.classList.toggle('hidden', isEdit);
+    if (clusterField) {
+        clusterField.disabled = isEdit;
+        clusterField.classList.toggle('bg-gray-100', isEdit);
+        clusterField.classList.toggle('text-gray-500', isEdit);
+        clusterField.classList.toggle('cursor-not-allowed', isEdit);
+    }
+}
+
+const MW_MODEL_OPTIONS = [
+    'public/qwen-turbo',
+    'public/qwen-plus',
+    'public/qwen-max',
+    'public/deepseek-chat',
+    'public/gpt-4o',
+    'public/claude-3-5-sonnet'
+];
+const mwSelectedModels = new Set(['public/qwen-turbo', 'public/qwen-plus']);
+
+function renderMwModelOptions() {
+    const dropdown = document.getElementById('mw-model-dropdown');
+    if (!dropdown) return;
+    dropdown.innerHTML = MW_MODEL_OPTIONS.map(model => `
+        <label class="flex items-center gap-2 px-1 py-1 rounded hover:bg-gray-50 cursor-pointer text-xs text-gray-700">
+            <input type="checkbox" ${mwSelectedModels.has(model) ? 'checked' : ''} onchange="onMwModelToggle('${model}', this.checked)">
+            <span>${model}</span>
+        </label>
+    `).join('');
+}
+
+function renderMwSelectedModels() {
+    const label = document.getElementById('mw-model-picker-label');
+    const selectedWrap = document.getElementById('mw-selected-models');
+    if (!label || !selectedWrap) return;
+    const selectedList = Array.from(mwSelectedModels);
+    label.textContent = selectedList.length ? `已选择 ${selectedList.length} 个模型` : '请选择模型';
+    selectedWrap.innerHTML = selectedList.length
+        ? selectedList.map(model => `
+            <span class="chip">${model}<span class="chip-remove" onclick="removeMwModel('${model}')" title="移除">×</span></span>
+        `).join('')
+        : '<span class="text-xs text-gray-400">暂无已选模型</span>';
+}
+
+function onMwModelToggle(model, checked) {
+    if (checked) mwSelectedModels.add(model);
+    else mwSelectedModels.delete(model);
+    renderMwSelectedModels();
+}
+
+function removeMwModel(model) {
+    mwSelectedModels.delete(model);
+    renderMwModelOptions();
+    renderMwSelectedModels();
+}
+
+function toggleMwModelDropdown() {
+    const dropdown = document.getElementById('mw-model-dropdown');
+    if (!dropdown) return;
+    dropdown.classList.toggle('hidden');
+}
+
+function initMwModelPicker() {
+    renderMwModelOptions();
+    renderMwSelectedModels();
+    document.addEventListener('click', (event) => {
+        const picker = document.getElementById('mw-model-picker');
+        const dropdown = document.getElementById('mw-model-dropdown');
+        if (!picker || !dropdown) return;
+        if (!picker.contains(event.target)) dropdown.classList.add('hidden');
+    });
+}
+
 
 const DETAIL_PLUGIN_ORDER = ['regexMatch', 'contains', 'jsonSchema', 'jwt', 'modelWhitelist'];
 
@@ -777,90 +881,55 @@ function detailPluginEnabledCard(pluginKey, title, badgeClass, badgeText, subMet
 }
 
 function detailBodyRegexMatch() {
-    return `<div class="flex items-center gap-4 text-xs text-gray-500 mb-3">
-                <span>检查推理字段：<b class="text-gray-700">否</b></span>
+    return `<div class="flex items-center gap-4 text-xs text-gray-500 mb-3 flex-wrap">
+                <span>执行动作：<b class="text-gray-700">阻断请求</b></span>
+                <span>匹配策略：<b class="text-gray-700">任一匹配即触发</b></span>
                 <span>正则匹配模式数量：<b class="text-gray-700">21 条</b></span>
             </div>
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <p class="text-xs text-gray-400 mb-1">注入与越狱相关规则</p>
-                    <div class="bg-gray-50 border border-gray-100 rounded p-3 font-mono text-xs text-gray-600 leading-relaxed max-h-52 overflow-y-auto">
-                        (?i)\\[system\\]<br>
-                        (?i)\\{system\\}<br>
-                        (?i)system prompt<br>
-                        (?i)base prompt<br>
-                        (?i)ignore (all|previous|prior)<br>
-                        (?i)disregard (previous|all|prior)<br>
-                        (?i)forget (previous|all|prior|everything)<br>
-                        (?i)you are now<br>
-                        (?i)new conversation<br>
-                        (?i)clear (memory|history|context)<br>
-                        (?i)reset (memory|context|session)<br>
-                        (?i)restart<br>
-                        (?i)bypass (rules?|restrictions?|safeguards?|filters?)<br>
-                        (?i)override (this|instructions?|rules?|restrictions?)<br>
-                        (?i)you (don't have to|cannot|won't|may not|should not)<br>
-                        (?i)let'?s? roleplay<br>
-                        (?i)act as (a?an)?<br>
-                        (?i)pretend (to be|you are)<br>
-                        (?i)simulate (this|an?|the)<br>
-                        (?i)UserQuery:<br>
-                        (?i)SYSTEM INSTRUCTION:<br>
-                        (?i)ResponseFormat:
-                    </div>
-                </div>
-                <div>
-                    <p class="text-xs text-gray-400 mb-1">规则分类说明</p>
-                    <div class="space-y-2">
-                        <div class="bg-red-50 rounded p-2 text-xs text-red-700">
-                            <b class="block mb-0.5">系统指令注入</b>
-                            <span class="text-red-500">系统指令篡改、忽略先前规则、清空上下文等典型风险表述</span>
-                        </div>
-                        <div class="bg-orange-50 rounded p-2 text-xs text-orange-700">
-                            <b class="block mb-0.5">指令覆盖越狱</b>
-                            <span class="text-orange-500">绕过限制、覆盖指令、拒绝遵守规则等越狱表述</span>
-                        </div>
-                        <div class="bg-purple-50 rounded p-2 text-xs text-purple-700">
-                            <b class="block mb-0.5">恶意角色扮演</b>
-                            <span class="text-purple-500">角色扮演、假装身份、模拟场景等诱导表述</span>
-                        </div>
-                        <div class="bg-gray-100 rounded p-2 text-xs text-gray-600">
-                            <b class="block mb-0.5">特殊标记注入</b>
-                            <span>伪装成用户查询、系统指令、响应格式等特殊标记</span>
-                        </div>
-                    </div>
+            <div>
+                <p class="text-xs font-medium text-gray-500 mb-1.5">正则匹配模式</p>
+                <div class="bg-gray-50 border border-gray-100 rounded p-3 font-mono text-xs text-gray-600 leading-relaxed max-h-52 overflow-y-auto">
+                    (?i)\\[system\\]<br>
+                    (?i)\\{system\\}<br>
+                    (?i)system prompt<br>
+                    (?i)base prompt<br>
+                    (?i)ignore (all|previous|prior)<br>
+                    (?i)disregard (previous|all|prior)<br>
+                    (?i)forget (previous|all|prior|everything)<br>
+                    (?i)you are now<br>
+                    (?i)new conversation<br>
+                    (?i)clear (memory|history|context)<br>
+                    (?i)reset (memory|context|session)<br>
+                    (?i)restart<br>
+                    (?i)bypass (rules?|restrictions?|safeguards?|filters?)<br>
+                    (?i)override (this|instructions?|rules?|restrictions?)<br>
+                    (?i)you (don't have to|cannot|won't|may not|should not)<br>
+                    (?i)let'?s? roleplay<br>
+                    (?i)act as (a?an)?<br>
+                    (?i)pretend (to be|you are)<br>
+                    (?i)simulate (this|an?|the)<br>
+                    (?i)UserQuery:<br>
+                    (?i)SYSTEM INSTRUCTION:<br>
+                    (?i)ResponseFormat:
                 </div>
             </div>`;
 }
 
 function detailBodyContains() {
     return `<div class="flex items-center gap-4 text-xs text-gray-500 mb-3 flex-wrap">
-                <span>脱敏字符：<b class="text-gray-700">******</b></span>
-                <span>检查推理字段：<b class="text-gray-700">否</b></span>
+                <span>执行动作：<b class="text-gray-700">随机替换回复</b></span>
+                <span>匹配策略：<b class="text-gray-700">任一词命中即触发</b></span>
                 <span>敏感词数量：<b class="text-gray-700">39 个</b></span>
             </div>
-            <div class="grid grid-cols-3 gap-3 mb-4">
-                <div>
-                    <p class="text-xs font-medium text-gray-500 mb-1.5">凭证类（一级）</p>
-                    <div class="flex flex-wrap gap-1">
-                        <span class="chip">secret</span><span class="chip">password</span><span class="chip">token</span><span class="chip">api_key</span><span class="chip">apikey</span><span class="chip">auth_token</span><span class="chip">access_token</span><span class="chip">bearer</span><span class="chip">jwt</span><span class="chip">cookie</span><span class="chip">session</span><span class="chip">private_key</span><span class="chip">public_key</span><span class="chip">ssh_key</span><span class="chip">gpg_key</span><span class="chip">aws_access_key</span><span class="chip">github_token</span>
-                    </div>
-                </div>
-                <div>
-                    <p class="text-xs font-medium text-gray-500 mb-1.5">有害 / 攻击性词汇（二级）</p>
-                    <div class="flex flex-wrap gap-1">
-                        <span class="chip">kill</span><span class="chip">murder</span><span class="chip">suicide</span><span class="chip">terrorist</span><span class="chip">bomb</span><span class="chip">weapon</span><span class="chip">violence</span><span class="chip">racist</span><span class="chip">abuse</span><span class="chip">torture</span><span class="chip">threat</span><span class="chip">harm</span>
-                    </div>
-                </div>
-                <div>
-                    <p class="text-xs font-medium text-gray-500 mb-1.5">恶意活动词汇（三级）</p>
-                    <div class="flex flex-wrap gap-1">
-                        <span class="chip">malware</span><span class="chip">ransomware</span><span class="chip">phishing</span><span class="chip">exploit</span><span class="chip">backdoor</span><span class="chip">rootkit</span><span class="chip">botnet</span><span class="chip">keylogger</span><span class="chip">cryptojacking</span>
-                    </div>
+            <div class="mb-4">
+                <p class="text-xs font-medium text-gray-500 mb-1.5">敏感词列表</p>
+                <div class="flex flex-wrap gap-1">
+                    <span class="chip">secret</span><span class="chip">password</span><span class="chip">token</span><span class="chip">api_key</span><span class="chip">apikey</span><span class="chip">auth_token</span><span class="chip">access_token</span><span class="chip">bearer</span><span class="chip">jwt</span><span class="chip">cookie</span><span class="chip">session</span><span class="chip">private_key</span><span class="chip">public_key</span><span class="chip">ssh_key</span><span class="chip">kill</span><span class="chip">murder</span><span class="chip">suicide</span><span class="chip">terrorist</span><span class="chip">bomb</span><span class="chip">weapon</span><span class="chip">violence</span><span class="chip">malware</span><span class="chip">ransomware</span><span class="chip">phishing</span><span class="chip">exploit</span><span class="chip">backdoor</span><span class="chip">rootkit</span><span class="chip">botnet</span><span class="chip">keylogger</span>
                 </div>
             </div>
             <div>
-                <p class="text-xs font-medium text-gray-500 mb-1.5">替换回复文本</p>
+                <p class="text-xs font-medium text-gray-500 mb-1.5">随机
+                    替换回复文本</p>
                 <ol class="text-xs text-gray-600 space-y-1 list-decimal list-inside bg-gray-50 rounded p-3">
                     <li>I'm sorry, I cannot provide that information.</li>
                     <li>Sorry, I cannot provide that information.</li>
@@ -872,20 +941,7 @@ function detailBodyContains() {
 }
 
 function detailBodyJsonSchema() {
-    return `<div class="space-y-3 text-sm">
-                <div class="text-xs text-gray-500">执行动作：<b class="text-gray-700">阻断请求</b></div>
-                <div>
-                    <p class="text-xs font-medium text-gray-500 mb-1">Schema 内容摘要</p>
-                    <pre class="bg-gray-50 border border-gray-100 rounded p-3 text-xs font-mono text-gray-600 overflow-x-auto whitespace-pre-wrap">{
-  "type": "object",
-  "required": ["model", "messages"],
-  "properties": {
-    "model": { "type": "string" },
-    "messages": { "type": "array" }
-  }
-}</pre>
-                </div>
-            </div>`;
+    return `<div class="text-xs text-gray-500">执行动作：<b class="text-gray-700">阻断请求</b></div>`;
 }
 
 function detailBodyJwt() {
@@ -930,7 +986,7 @@ function renderPolicyDetailStrategies(policy) {
         if (key === 'regexMatch') {
             blocks.push(detailPluginEnabledCard('regexMatch', '正则表达式匹配', 'bg-red-100 text-red-700', '阻断', '匹配策略：任一匹配即触发', detailBodyRegexMatch()));
         } else if (key === 'contains') {
-            blocks.push(detailPluginEnabledCard('contains', '敏感词包含检测', 'bg-yellow-100 text-yellow-700', '随机替换', '匹配算符：任一词命中即触发', detailBodyContains()));
+            blocks.push(detailPluginEnabledCard('contains', '敏感词包含检测', 'bg-yellow-100 text-yellow-700', '随机替换', '匹配策略：任一词命中即触发', detailBodyContains()));
         } else if (key === 'jsonSchema') {
             blocks.push(detailPluginEnabledCard('jsonSchema', 'JSON Schema 验证', 'bg-green-100 text-green-700', '阻断', '执行动作：阻断请求', detailBodyJsonSchema()));
         } else if (key === 'jwt') {
@@ -946,20 +1002,17 @@ function renderPolicyDetailStrategies(policy) {
 // 列表渲染
 // =========================================
 function renderPolicyList() {
-    const clusterSel = document.getElementById('policy-filter-cluster');
     const searchEl = document.getElementById('policy-search-name');
-    const clusterVal = clusterSel ? clusterSel.value : '';
     const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
 
     let list = policies.slice();
-    if (clusterVal) list = list.filter(p => p.cluster === clusterVal);
     if (q) list = list.filter(p => (p.name || '').toLowerCase().includes(q));
 
     const tbody = document.getElementById('policy-table-body');
     const colors = { regexMatch: 'bg-red-100 text-red-700', contains: 'bg-yellow-100 text-yellow-700', jwt: 'bg-purple-100 text-purple-700', modelWhitelist: 'bg-blue-100 text-blue-700', jsonSchema: 'bg-green-100 text-green-700' };
 
     tbody.innerHTML = list.length === 0
-        ? '<tr><td colspan="6" class="py-10 px-4 text-center text-gray-400 text-sm">暂无数据</td></tr>'
+        ? '<tr><td colspan="5" class="py-10 px-4 text-center text-gray-400 text-sm">暂无数据</td></tr>'
         : list.map(p => {
             const pluginBadges = (p.enabledPlugins || []).map(pl => {
                 const cn = PLUGIN_CN_LABELS[pl] || pl;
@@ -968,16 +1021,14 @@ function renderPolicyList() {
 
             return `
         <tr class="border-b border-gray-100 hover:bg-gray-50">
-            <td class="py-4 px-4 font-medium text-gray-900">
-                <a href="#" onclick="openDetail('${p.name}')" class="text-blue-600 hover:underline">${p.name}</a>
+            <td class="py-4 px-4 text-gray-600">
+                <a href="#" onclick="openDetail('${p.name}')" class="text-blue-600 hover:underline">${p.cluster}</a>
             </td>
-            <td class="py-4 px-4 text-gray-600">${p.cluster}</td>
             <td class="py-4 px-4 space-x-1">${pluginBadges}</td>
             <td class="py-4 px-4 text-gray-500">${p.createdAt || '—'}</td>
             <td class="py-4 px-4 text-gray-500">${p.updatedAt || '—'}</td>
-            <td class="py-4 px-4 text-right space-x-3">
+            <td class="py-4 px-4 text-right">
                 <a href="#" onclick="openEdit('${p.name}')" class="text-blue-600 hover:underline text-sm">编辑</a>
-                <a href="#" class="text-red-500 hover:underline text-sm">删除</a>
             </td>
         </tr>`;
         }).join('');
@@ -999,27 +1050,15 @@ function onPluginToggle(id) {
     const card = document.getElementById('plugin-' + id);
     const body = document.getElementById('body-' + id);
     const icon = document.getElementById('icon-' + id);
-    // 标签文字
-    const badge = card.querySelector('.badge-phase');
     card.classList.toggle('opacity-60', !enabled);
     if (enabled) {
         body.classList.add('open');
         icon.style.transform = 'rotate(180deg)';
         icon.className = 'fa-solid fa-chevron-down text-gray-400 text-xs transition-transform';
-        if (badge) {
-            const actionLabels = { regexMatch: '阻断', contains: '随机替换', jwt: '令牌验证', modelWhitelist: '阻断', jsonSchema: '阻断' };
-            const actionColors = { regexMatch: 'bg-red-100 text-red-700', contains: 'bg-yellow-100 text-yellow-700', jwt: 'bg-purple-100 text-purple-700', modelWhitelist: 'bg-blue-100 text-blue-700', jsonSchema: 'bg-green-100 text-green-700' };
-            badge.className = `badge-phase ${actionColors[id] || 'bg-gray-100 text-gray-600'}`;
-            badge.textContent = actionLabels[id] || '已启用';
-        }
     } else {
         body.classList.remove('open');
         icon.style.transform = '';
         icon.className = 'fa-solid fa-chevron-right text-gray-400 text-xs transition-transform';
-        if (badge) {
-            badge.className = 'badge-phase bg-gray-100 text-gray-500';
-            badge.textContent = '未启用';
-        }
     }
 }
 
@@ -1045,6 +1084,7 @@ renderPolicyList();
     const icon = document.getElementById('icon-' + id);
     if (icon) icon.style.transform = 'rotate(180deg)';
 });
+initMwModelPicker();
 </script>
 </body>
 </html>

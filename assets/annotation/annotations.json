@@ -1,0 +1,49 @@
+{
+  "/index.html": [
+    {
+      "id": "A-01",
+      "target": "[data-anno-id='policy-list-title']",
+      "title": "策略列表标题",
+      "type": "信息架构",
+      "spec": "页面主标题统一使用 20px 粗体，标题文案与侧边导航名称保持一致。",
+      "acceptance": "进入策略列表后，用户在 3 秒内可识别当前页面定位。",
+      "placement": "right"
+    },
+    {
+      "id": "A-02",
+      "target": "[data-anno-id='policy-search-input']",
+      "title": "策略搜索输入框",
+      "type": "交互",
+      "spec": "输入时实时过滤，不需要额外点击搜索按钮；输入内容为空时恢复全部列表。",
+      "acceptance": "输入关键词后列表即时更新，清空内容后结果恢复完整。",
+      "placement": "bottom"
+    },
+    {
+      "id": "A-03",
+      "target": "[data-anno-id='policy-plugin-regex']",
+      "title": "正则策略配置卡片",
+      "type": "业务规则",
+      "spec": "策略开关开启时默认展开参数区；关闭时参数区折叠并置灰展示。",
+      "acceptance": "切换开关后，卡片状态与文案标签始终一致，无交互冲突。",
+      "placement": "right"
+    },
+    {
+      "id": "A-04",
+      "target": "[data-anno-id='audit-filter-bar']",
+      "title": "审计日志筛选区",
+      "type": "交互",
+      "spec": "筛选条件按集群、级别、关键词、时间进行分组，刷新与导出按钮放在同一操作区。",
+      "acceptance": "用户可从左到右快速完成筛选并执行刷新或导出操作。",
+      "placement": "bottom"
+    },
+    {
+      "id": "A-05",
+      "target": "[data-anno-id='audit-export-button']",
+      "title": "导出操作按钮",
+      "type": "可用性",
+      "spec": "导出按钮使用次强调色，与刷新按钮有视觉区分，保持在筛选区右侧固定顺序。",
+      "acceptance": "用户可在不滚动页面的情况下找到导出入口并触发导出。",
+      "placement": "left"
+    }
+  ]
+}
