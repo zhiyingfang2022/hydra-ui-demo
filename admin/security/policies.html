@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>策略管理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/assets/layout/shell.css">
+  <link rel="stylesheet" href="/assets/annotation/annotation.css">
+  <link rel="stylesheet" href="/admin/security/security.css">
+  <script defer src="/assets/layout/shell.js"
+          data-app="admin"
+          data-active="AdminSecurityPolicies"
+          data-page-title="策略管理"></script>
+  <script defer src="/admin/security/security.js"></script>
+  <script defer src="/assets/annotation/annotation.js"></script>
+</head>
+<body>
+  <div id="page-content" class="p-6">
+    <div class="flex items-center gap-3 mb-4" data-anno-id="policy-list-title">
+      <h1 class="text-xl font-bold text-gray-800">策略管理</h1>
+    </div>
+
+    <div class="bg-white rounded border border-gray-200 shadow-sm" data-anno-id="policy-list-card">
+      <div class="p-4 flex justify-between items-center border-b border-gray-100">
+        <div class="flex items-center gap-3 flex-wrap flex-1 min-w-0">
+          <div class="relative w-72 min-w-[180px]">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-gray-400 text-sm"></i>
+            <input id="policy-search-name" data-anno-id="policy-search-input" type="text"
+                   placeholder="输入集群名称搜索"
+                   oninput="renderPolicyList()"
+                   class="w-full bg-gray-50 border border-gray-200 rounded-full py-1.5 pl-9 pr-4 text-sm focus:outline-none focus:border-blue-500">
+          </div>
+        </div>
+        <div class="flex items-center gap-4">
+          <i class="fa-solid fa-rotate-right text-gray-500 cursor-pointer hover:text-blue-600"
+             onclick="renderPolicyList()" title="刷新"></i>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
+              <th class="py-3 px-4 font-normal">集群</th>
+              <th class="py-3 px-4 font-normal">已启用策略</th>
+              <th class="py-3 px-4 font-normal">创建时间</th>
+              <th class="py-3 px-4 font-normal">更新时间</th>
+              <th class="py-3 px-4 font-normal text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody class="text-sm text-gray-700" id="policy-table-body">
+            <!-- 由 JS 渲染 -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+    function renderPolicyList() {
+      const S = window.HydraSecurity;
+      const tbody = document.getElementById('policy-table-body');
+      const searchEl = document.getElementById('policy-search-name');
+      if (!S || !tbody) return;
+
+      const q = (searchEl && searchEl.value || '').trim().toLowerCase();
+      const list = S.POLICIES.filter((p) => {
+        if (!q) return true;
+        const cluster = (p.cluster || '').toLowerCase();
+        const name = (p.name || '').toLowerCase();
+        return cluster.includes(q) || name.includes(q);
+      });
+
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="py-10 px-4 text-center text-gray-400 text-sm">暂无数据</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(p => {
+        const pluginBadges = (p.enabledPlugins || []).map(pl => {
+          const cn = S.PLUGIN_CN_LABELS[pl] || pl;
+          const color = S.PLUGIN_BADGE_COLORS[pl] || 'bg-gray-100 text-gray-600';
+          return `<span class="badge-phase ${color}">${cn}</span>`;
+        }).join(' ');
+        const detailHref = `/admin/security/policy-detail.html?name=${encodeURIComponent(p.name)}`;
+        const editHref   = `/admin/security/policy-create.html?name=${encodeURIComponent(p.name)}`;
+        return `
+          <tr class="border-b border-gray-100 hover:bg-gray-50">
+            <td class="py-4 px-4 text-gray-600">
+              <a href="${detailHref}" class="text-blue-600 hover:underline">${S.escapeHtml(p.cluster)}</a>
+            </td>
+            <td class="py-4 px-4 space-x-1">${pluginBadges}</td>
+            <td class="py-4 px-4 text-gray-500">${S.escapeHtml(p.createdAt || '—')}</td>
+            <td class="py-4 px-4 text-gray-500">${S.escapeHtml(p.updatedAt || '—')}</td>
+            <td class="py-4 px-4 text-right">
+              <a href="${editHref}" class="text-blue-600 hover:underline text-sm">编辑</a>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
+    function bootPolicies() {
+      if (!window.HydraSecurity) return false;
+      renderPolicyList();
+      return true;
+    }
+
+    function scheduleBoot() {
+      if (bootPolicies()) return;
+      let tries = 0;
+      const timer = setInterval(() => {
+        tries += 1;
+        if (bootPolicies() || tries > 40) clearInterval(timer);
+      }, 25);
+    }
+
+    window.renderPolicyList = renderPolicyList;
+
+    if (!window.__hydraPoliciesBootBound) {
+      window.__hydraPoliciesBootBound = true;
+      document.addEventListener('shell:mounted', scheduleBoot);
+      document.addEventListener('shell:content-swapped', scheduleBoot);
+      document.addEventListener('shell:app-switched', scheduleBoot);
+    }
+    scheduleBoot();
+    })();
+  </script>
+</body>
+</html>

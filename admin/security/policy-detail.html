@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>策略详情</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/assets/layout/shell.css">
+  <link rel="stylesheet" href="/assets/annotation/annotation.css">
+  <link rel="stylesheet" href="/admin/security/security.css">
+  <script defer src="/assets/layout/shell.js"
+          data-app="admin"
+          data-active="AdminSecurityPolicies"
+          data-page-title="策略详情"></script>
+  <script defer src="/admin/security/security.js"></script>
+  <script defer src="/assets/annotation/annotation.js"></script>
+</head>
+<body>
+  <div id="page-content" class="p-6">
+    <div class="flex items-center gap-2 text-sm text-gray-500 mb-4">
+      <a href="/admin/security/policies.html" class="hover:text-blue-600">策略管理</a>
+      <i class="fa-solid fa-chevron-right text-xs"></i>
+      <span class="text-gray-800 font-medium" id="detail-title">—</span>
+    </div>
+
+    <div class="max-w-4xl space-y-6">
+      <div class="bg-white rounded border border-gray-200 shadow-sm p-6">
+        <h2 class="text-base font-bold text-gray-800 mb-4 flex items-center gap-2">
+          <i class="fa-solid fa-circle-info text-blue-500 text-sm"></i> 基本信息
+        </h2>
+        <dl class="max-w-sm space-y-4 text-sm">
+          <div>
+            <dt class="text-gray-400 text-xs mb-1">集群</dt>
+            <dd id="detail-cluster" class="text-gray-800">—</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="bg-white rounded border border-gray-200 shadow-sm p-6">
+        <h2 class="text-base font-bold text-gray-800 mb-4 flex items-center gap-2">
+          <i class="fa-solid fa-puzzle-piece text-blue-500 text-sm"></i> 策略配置
+        </h2>
+        <div class="space-y-3" id="policy-detail-strategies"></div>
+      </div>
+
+      <div class="flex justify-end gap-3 pb-6">
+        <a href="/admin/security/policies.html" class="px-5 py-2 border border-gray-300 rounded text-gray-700 hover:bg-gray-50 text-sm">返回列表</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DETAIL_PLUGIN_ORDER = ['regexMatch', 'contains', 'jsonSchema', 'jwt', 'modelWhitelist'];
+
+    function detailPluginDisabledRow(pluginKey) {
+      const title = window.HydraSecurity.PLUGIN_CN_LABELS[pluginKey] || pluginKey;
+      return `<div class="border border-gray-100 rounded-lg overflow-hidden opacity-55">
+        <div class="flex items-center justify-between px-4 py-3 bg-gray-50">
+          <div class="flex items-center gap-3">
+            <span class="w-2 h-2 rounded-full bg-gray-300 inline-block"></span>
+            <span class="font-medium text-sm text-gray-500">${title}</span>
+            <span class="badge-phase bg-gray-100 text-gray-400">未启用</span>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function detailPluginEnabledCard(pluginKey, title, badgeClass, badgeText, subMeta, bodyInner) {
+      return `<div class="border border-gray-200 rounded-lg overflow-hidden">
+        <div class="flex items-center justify-between px-4 py-3 bg-gray-50 cursor-pointer select-none" onclick="toggleDetailPlugin('${pluginKey}')">
+          <div class="flex items-center gap-3 flex-wrap pr-2">
+            <span class="w-2 h-2 rounded-full bg-green-500 inline-block"></span>
+            <span class="font-medium text-sm text-gray-800">${title}</span>
+            <span class="badge-phase ${badgeClass}">${badgeText}</span>
+            <span class="text-xs text-gray-400">${subMeta}</span>
+          </div>
+          <i class="fa-solid fa-chevron-down text-gray-400 text-xs transition-transform flex-shrink-0" id="det-pl-icon-${pluginKey}" style="transform: rotate(180deg);"></i>
+        </div>
+        <div class="plugin-body open px-4 pb-4 pt-3" id="det-pl-${pluginKey}">${bodyInner}</div>
+      </div>`;
+    }
+
+    function detailBodyRegexMatch(pc) {
+      const S = window.HydraSecurity;
+      const action = (pc && pc.action) || 'block';
+      const actionLabel = S.getActionLabel(action);
+      const patterns = S.splitLines(pc && pc.patterns);
+      let extra = '';
+      if (action === 'replace_random') {
+        const replies = S.splitLines(pc && pc.replies);
+        extra = replies.length
+          ? `<div class="mt-4">
+              <p class="text-xs font-medium text-gray-500 mb-1.5">随机替换回复文本</p>
+              <ol class="text-xs text-gray-600 space-y-1 list-decimal list-inside bg-gray-50 rounded p-3">
+                ${replies.map(r => `<li>${S.escapeHtml(r)}</li>`).join('')}
+              </ol>
+            </div>`
+          : '<p class="text-xs text-gray-400 mt-4">未配置随机替换回复文本</p>';
+      } else if (action === 'replace_mask') {
+        extra = '<p class="text-xs text-gray-500 mt-3">命中内容将替换为 <b class="text-gray-700">******</b></p>';
+      }
+      const patternsBlock = patterns.length
+        ? `<div class="bg-gray-50 border border-gray-100 rounded p-3 font-mono text-xs text-gray-600 leading-relaxed max-h-52 overflow-y-auto">${patterns.map(p => S.escapeHtml(p)).join('<br>')}</div>`
+        : '<p class="text-xs text-gray-400">未配置</p>';
+      return `<div class="flex items-center gap-4 text-xs text-gray-500 mb-3 flex-wrap">
+          <span>执行动作：<b class="text-gray-700">${actionLabel}</b></span>
+          <span>匹配策略：<b class="text-gray-700">任一匹配即触发</b></span>
+          <span>正则匹配模式数量：<b class="text-gray-700">${patterns.length} 条</b></span>
+        </div>
+        <div>
+          <p class="text-xs font-medium text-gray-500 mb-1.5">正则匹配模式</p>
+          ${patternsBlock}
+        </div>${extra}`;
+    }
+
+    function detailBodyContains(pc) {
+      const S = window.HydraSecurity;
+      const action = (pc && pc.action) || 'replace_random';
+      const actionLabel = S.getActionLabel(action);
+      const words = S.splitLines(pc && pc.words);
+      let repliesBlock = '';
+      if (action === 'replace_random') {
+        const replies = S.splitLines(pc && pc.replies);
+        repliesBlock = replies.length
+          ? `<div>
+              <p class="text-xs font-medium text-gray-500 mb-1.5">随机替换回复文本</p>
+              <ol class="text-xs text-gray-600 space-y-1 list-decimal list-inside bg-gray-50 rounded p-3">
+                ${replies.map(r => `<li>${S.escapeHtml(r)}</li>`).join('')}
+              </ol>
+            </div>`
+          : '<p class="text-xs text-gray-400 mt-1">未配置随机替换回复文本</p>';
+      } else if (action === 'replace_mask') {
+        repliesBlock = '<p class="text-xs text-gray-500 mt-1">命中内容将替换为 <b class="text-gray-700">******</b></p>';
+      }
+      const wordsBlock = words.length
+        ? `<div class="flex flex-wrap gap-1">${words.map(w => `<span class="chip">${S.escapeHtml(w)}</span>`).join('')}</div>`
+        : '<p class="text-xs text-gray-400">未配置</p>';
+      return `<div class="flex items-center gap-4 text-xs text-gray-500 mb-3 flex-wrap">
+          <span>执行动作：<b class="text-gray-700">${actionLabel}</b></span>
+          <span>匹配策略：<b class="text-gray-700">任一词命中即触发</b></span>
+          <span>敏感词数量：<b class="text-gray-700">${words.length} 个</b></span>
+        </div>
+        <div class="mb-4">
+          <p class="text-xs font-medium text-gray-500 mb-1.5">敏感词列表</p>
+          ${wordsBlock}
+        </div>
+        ${repliesBlock}`;
+    }
+
+    function detailBodyJsonSchema() {
+      return `<div class="text-xs text-gray-500">执行动作：<b class="text-gray-700">阻断请求</b></div>`;
+    }
+
+    function detailBodyJwt(pc) {
+      const actionLabel = window.HydraSecurity.getActionLabel((pc && pc.action) || 'block');
+      return `<div class="text-xs text-gray-500 mb-3">执行动作：<b class="text-gray-700">${actionLabel}</b></div>
+        <div class="grid grid-cols-2 gap-4 text-sm">
+          <div><p class="text-xs text-gray-400 mb-1">请求头名称</p><p class="text-gray-800 font-medium">Authorization</p></div>
+          <div><p class="text-xs text-gray-400 mb-1">Token 必填</p><p class="text-gray-800 font-medium">是</p></div>
+        </div>`;
+    }
+
+    function detailBodyModelWhitelist() {
+      return `<div class="space-y-3 text-sm">
+          <div class="text-xs text-gray-500">模式：<b class="text-gray-700">白名单模式（仅允许列表中的模型）</b></div>
+          <div>
+            <p class="text-xs font-medium text-gray-500 mb-1">模型列表</p>
+            <div class="bg-gray-50 border border-gray-100 rounded p-3 font-mono text-xs text-gray-600 leading-relaxed">public/gpt-.*
+public/claude-.*
+internal/minimax-.*</div>
+          </div>
+        </div>`;
+    }
+
+    function toggleDetailPlugin(pluginKey) {
+      const body = document.getElementById('det-pl-' + pluginKey);
+      const icon = document.getElementById('det-pl-icon-' + pluginKey);
+      if (!body || !icon) return;
+      const isOpen = body.classList.contains('open');
+      body.classList.toggle('open', !isOpen);
+      icon.style.transform = isOpen ? '' : 'rotate(180deg)';
+    }
+
+    function renderDetail() {
+      const S = window.HydraSecurity;
+      if (!S) return;
+      const name = S.getQueryParam('name');
+      const policy = name ? S.findPolicy(name) : null;
+      document.getElementById('detail-title').textContent = name || '—';
+      document.getElementById('detail-cluster').textContent = (policy && policy.cluster) || '—';
+
+      const el = document.getElementById('policy-detail-strategies');
+      if (!policy || !Array.isArray(policy.enabledPlugins)) {
+        el.innerHTML = '<p class="text-sm text-gray-400 px-1 py-2">暂无策略配置</p>';
+        return;
+      }
+      const enabled = new Set(policy.enabledPlugins);
+      const blocks = [];
+      for (const key of DETAIL_PLUGIN_ORDER) {
+        if (!enabled.has(key)) { blocks.push(detailPluginDisabledRow(key)); continue; }
+        if (key === 'regexMatch') {
+          const pc = policy.plugins && policy.plugins.regexMatch;
+          blocks.push(detailPluginEnabledCard('regexMatch', '正则表达式匹配', 'bg-red-100 text-red-700',
+            S.getActionLabel((pc && pc.action) || 'block'), '匹配策略：任一匹配即触发', detailBodyRegexMatch(pc)));
+        } else if (key === 'contains') {
+          const pc = policy.plugins && policy.plugins.contains;
+          blocks.push(detailPluginEnabledCard('contains', '敏感词包含检测', 'bg-yellow-100 text-yellow-700',
+            S.getActionLabel((pc && pc.action) || 'replace_random'), '匹配策略：任一词命中即触发', detailBodyContains(pc)));
+        } else if (key === 'jsonSchema') {
+          blocks.push(detailPluginEnabledCard('jsonSchema', 'JSON Schema 验证', 'bg-green-100 text-green-700',
+            '阻断', '执行动作：阻断请求', detailBodyJsonSchema()));
+        } else if (key === 'jwt') {
+          const pc = policy.plugins && policy.plugins.jwt;
+          blocks.push(detailPluginEnabledCard('jwt', 'JWT 令牌验证', 'bg-purple-100 text-purple-700',
+            S.getActionLabel((pc && pc.action) || 'block'), '校验请求头中的访问令牌', detailBodyJwt(pc)));
+        } else if (key === 'modelWhitelist') {
+          blocks.push(detailPluginEnabledCard('modelWhitelist', '模型白 / 黑名单', 'bg-blue-100 text-blue-700',
+            '阻断', '白名单模式', detailBodyModelWhitelist()));
+        }
+      }
+      el.innerHTML = blocks.join('');
+    }
+
+    (function registerPolicyDetailPage() {
+      function boot() { renderDetail(); }
+      if (window.__hydraPagePolicyDetail) {
+        if (document.body.classList.contains('shell-body')) boot();
+        return;
+      }
+      window.__hydraPagePolicyDetail = true;
+      document.addEventListener('shell:mounted', boot, { once: true });
+      document.addEventListener('shell:content-swapped', boot);
+      if (document.body.classList.contains('shell-body')) boot();
+    })();
+  </script>
+</body>
+</html>

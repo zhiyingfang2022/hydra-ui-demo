@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>创建策略</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/assets/layout/shell.css">
+  <link rel="stylesheet" href="/assets/annotation/annotation.css">
+  <link rel="stylesheet" href="/admin/security/security.css">
+  <script defer src="/assets/layout/shell.js"
+          data-app="admin"
+          data-active="AdminSecurityPolicies"
+          data-page-title="创建策略"></script>
+  <script defer src="/admin/security/security.js"></script>
+  <script defer src="/assets/annotation/annotation.js"></script>
+</head>
+<body>
+  <div id="page-content" class="p-6">
+    <div class="flex items-center gap-2 text-sm text-gray-500 mb-4">
+      <a href="/admin/security/policies.html" class="hover:text-blue-600">策略管理</a>
+      <i class="fa-solid fa-chevron-right text-xs"></i>
+      <span class="text-gray-800" id="policy-form-title">创建策略</span>
+    </div>
+
+    <div class="max-w-4xl space-y-6">
+      <!-- 基本信息 -->
+      <div class="bg-white rounded border border-gray-200 shadow-sm p-6">
+        <h2 class="text-base font-bold text-gray-800 mb-4 flex items-center gap-2">
+          <i class="fa-solid fa-circle-info text-blue-500 text-sm"></i> 基本信息
+        </h2>
+        <div class="max-w-sm space-y-4">
+          <div id="policy-name-field">
+            <label class="block text-sm font-medium text-gray-700 mb-1">策略名称 <span class="text-red-500">*</span></label>
+            <input id="c-name" type="text" placeholder="请输入策略名称"
+                   class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-sm focus:outline-none focus:border-blue-500 focus:bg-white">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">集群</label>
+            <select id="c-cluster"
+                    class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+              <option value="">请选择集群</option>
+              <option value="test-19">test-19</option>
+              <option value="prod-01">prod-01</option>
+              <option value="staging-02">staging-02</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- 策略配置 -->
+      <div class="bg-white rounded border border-gray-200 shadow-sm p-6">
+        <h2 class="text-base font-bold text-gray-800 mb-1 flex items-center gap-2">
+          <i class="fa-solid fa-puzzle-piece text-blue-500 text-sm"></i> 策略配置
+        </h2>
+        <p class="text-xs text-gray-400 mb-4">启用策略并配置各策略参数，未启用的策略不会生效。</p>
+
+        <div class="space-y-3" id="create-plugins">
+
+          <!-- regexMatch -->
+          <div class="border border-gray-200 rounded-lg overflow-visible" id="plugin-regexMatch" data-anno-id="policy-plugin-regex">
+            <div class="flex items-center justify-between px-4 py-3 bg-gray-50 cursor-pointer select-none rounded-t-lg" onclick="togglePlugin('regexMatch')">
+              <div class="flex items-center gap-3 flex-wrap">
+                <label class="toggle-switch" onclick="event.stopPropagation()">
+                  <input type="checkbox" id="en-regexMatch" onchange="onPluginToggle('regexMatch')" checked>
+                  <span class="toggle-slider"></span>
+                </label>
+                <span class="font-medium text-sm text-gray-800">正则表达式匹配策略</span>
+                <span class="plugin-help-anchor inline-flex" onclick="event.stopPropagation()" tabindex="0">
+                  <i class="fa-solid fa-circle-question text-[14px] text-gray-400 hover:text-blue-600 cursor-help" title="策略说明"></i>
+                  <span class="plugin-help-popover" role="tooltip">对用户输入（或指定字段）按行匹配正则表达式；任一或全部命中时触发，用于识别越狱话术、系统指令注入等风险模式，并按执行动作处理（如阻断或仅记录）。</span>
+                </span>
+              </div>
+              <i class="fa-solid fa-chevron-down text-gray-400 text-xs transition-transform" id="icon-regexMatch"></i>
+            </div>
+            <div class="plugin-body open px-4 pb-4 pt-3 space-y-3" id="body-regexMatch">
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-gray-500 mb-1">执行动作</label>
+                  <select id="c-regex-action" onchange="onPluginActionChange('regexMatch')" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm">
+                    <option value="block" selected>阻断请求</option>
+                    <option value="log">仅记录</option>
+                    <option value="replace_random">随机替换回复</option>
+                    <option value="replace_mask">脱敏替换</option>
+                  </select>
+                  <p id="regex-mask-hint" class="hidden text-xs text-gray-500 mt-1.5">脱敏替换会将命中片段替换为 <span class="font-mono text-gray-600">******</span>，无需额外配置。</p>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-gray-500 mb-1">匹配策略</label>
+                  <select class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm">
+                    <option selected>任一匹配即触发</option>
+                    <option>全部匹配才触发</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="block text-xs font-medium text-gray-500">正则匹配模式</label>
+                  <div class="flex items-center gap-3">
+                    <button type="button" onclick="openExampleDrawer('regex')" class="text-xs text-blue-600 hover:text-blue-700 hover:underline">常用示例</button>
+                    <span class="text-xs text-gray-400">每行一个正则表达式</span>
+                  </div>
+                </div>
+                <textarea id="c-regex-patterns" rows="6" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-xs text-gray-700 font-mono focus:outline-none focus:border-blue-400 focus:bg-white" placeholder="每行一条正则表达式"></textarea>
+              </div>
+              <div id="regex-replies-field" class="hidden">
+                <div class="flex items-center justify-between mb-1">
+                  <label class="block text-xs font-medium text-gray-500">随机替换回复文本</label>
+                  <span class="text-xs text-gray-400">每行一条</span>
+                </div>
+                <textarea id="c-regex-resp" rows="5" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-xs text-gray-700 font-mono focus:outline-none focus:border-blue-400 focus:bg-white" placeholder="每行一条回复文本">I'm sorry, I cannot provide that information.
+Sorry, I cannot provide that information.
+I apologize, but I cannot help with that.
+I'm not able to help with that request.
+This type of request is not something I can assist with.</textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- contains -->
+          <div class="border border-gray-200 rounded-lg overflow-visible" id="plugin-contains">
+            <div class="flex items-center justify-between px-4 py-3 bg-gray-50 cursor-pointer select-none rounded-t-lg" onclick="togglePlugin('contains')">
+              <div class="flex items-center gap-3 flex-wrap">
+                <label class="toggle-switch" onclick="event.stopPropagation()">
+                  <input type="checkbox" id="en-contains" onchange="onPluginToggle('contains')" checked>
+                  <span class="toggle-slider"></span>
+                </label>
+                <span class="font-medium text-sm text-gray-800">敏感词包含检测策略</span>
+                <span class="plugin-help-anchor inline-flex" onclick="event.stopPropagation()" tabindex="0">
+                  <i class="fa-solid fa-circle-question text-[14px] text-gray-400 hover:text-blue-600 cursor-help" title="策略说明"></i>
+                  <span class="plugin-help-popover" role="tooltip">检测输入中是否包含配置的敏感词列表；支持「任一词命中」或「全部词命中」等匹配策略，命中后可阻断、随机替换回复或仅记录，用于合规与内容安全。</span>
+                </span>
+              </div>
+              <i class="fa-solid fa-chevron-down text-gray-400 text-xs transition-transform" id="icon-contains"></i>
+            </div>
+            <div class="plugin-body open px-4 pb-4 pt-3 space-y-3" id="body-contains">
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-gray-500 mb-1">执行动作</label>
+                  <select id="c-contains-action" onchange="onPluginActionChange('contains')" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm">
+                    <option value="block">阻断请求</option>
+                    <option value="log">仅记录</option>
+                    <option value="replace_random" selected>随机替换回复</option>
+                    <option value="replace_mask">脱敏替换</option>
+                  </select>
+                  <p id="contains-mask-hint" class="hidden text-xs text-gray-500 mt-1.5">脱敏替换会将命中片段替换为 <span class="font-mono text-gray-600">******</span>，无需额外配置。</p>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-gray-500 mb-1">匹配策略</label>
+                  <select class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm">
+                    <option selected>任一词命中即触发</option>
+                    <option>全部词命中才触发</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="block text-xs font-medium text-gray-500">敏感词列表</label>
+                    <div class="flex items-center gap-3">
+                      <button type="button" onclick="openExampleDrawer('contains')" class="text-xs text-blue-600 hover:text-blue-700 hover:underline">常用示例</button>
+                      <span class="text-xs text-gray-400">每行一个词</span>
+                    </div>
+                  </div>
+                  <textarea id="c-contains-words" rows="7" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-xs text-gray-700 font-mono focus:outline-none focus:border-blue-400 focus:bg-white" placeholder="每行一个敏感词"></textarea>
+                </div>
+                <div id="contains-replies-field">
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="block text-xs font-medium text-gray-500">随机替换回复文本</label>
+                    <span class="text-xs text-gray-400">每行一条</span>
+                  </div>
+                  <textarea id="c-contains-resp" rows="7" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-xs text-gray-700 font-mono focus:outline-none focus:border-blue-400 focus:bg-white">I'm sorry, I cannot provide that information.
+Sorry, I cannot provide that information.
+I apologize, but I cannot help with that.
+I'm not able to help with that request.
+This type of request is not something I can assist with.</textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- jsonSchema -->
+          <div class="border border-gray-200 rounded-lg overflow-visible opacity-60" id="plugin-jsonSchema">
+            <div class="flex items-center justify-between px-4 py-3 bg-gray-50 cursor-pointer select-none rounded-t-lg" onclick="togglePlugin('jsonSchema')">
+              <div class="flex items-center gap-3 flex-wrap">
+                <label class="toggle-switch" onclick="event.stopPropagation()">
+                  <input type="checkbox" id="en-jsonSchema" onchange="onPluginToggle('jsonSchema')">
+                  <span class="toggle-slider"></span>
+                </label>
+                <span class="font-medium text-sm text-gray-800">JSON Schema 验证策略</span>
+                <span class="plugin-help-anchor inline-flex" onclick="event.stopPropagation()" tabindex="0">
+                  <i class="fa-solid fa-circle-question text-[14px] text-gray-400 hover:text-blue-600 cursor-help" title="策略说明"></i>
+                  <span class="plugin-help-popover" role="tooltip">按 JSON Schema 校验请求体结构（字段类型、必填项等）；不符合约定时拒绝请求或仅记审计日志，用于约束 API 入参格式、降低异常与滥用风险。</span>
+                </span>
+              </div>
+              <i class="fa-solid fa-chevron-right text-gray-400 text-xs transition-transform" id="icon-jsonSchema"></i>
+            </div>
+            <div class="plugin-body px-4 pb-4 pt-3 space-y-3" id="body-jsonSchema">
+              <div>
+                <label class="block text-xs font-medium text-gray-500 mb-1">执行动作</label>
+                <select class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm">
+                  <option selected>阻断请求</option>
+                  <option>仅记录</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- jwt -->
+          <div class="border border-gray-200 rounded-lg overflow-visible opacity-60" id="plugin-jwt">
+            <div class="flex items-center justify-between px-4 py-3 bg-gray-50 cursor-pointer select-none rounded-t-lg" onclick="togglePlugin('jwt')">
+              <div class="flex items-center gap-3 flex-wrap">
+                <label class="toggle-switch" onclick="event.stopPropagation()">
+                  <input type="checkbox" id="en-jwt" onchange="onPluginToggle('jwt')">
+                  <span class="toggle-slider"></span>
+                </label>
+                <span class="font-medium text-sm text-gray-800">JWT 令牌验证策略</span>
+                <span class="plugin-help-anchor inline-flex" onclick="event.stopPropagation()" tabindex="0">
+                  <i class="fa-solid fa-circle-question text-[14px] text-gray-400 hover:text-blue-600 cursor-help" title="策略说明"></i>
+                  <span class="plugin-help-popover" role="tooltip">从指定请求头读取 JWT 并校验合法性（签名、过期等）；可配置是否必须携带 Token，用于对接口访问做身份鉴权与审计。</span>
+                </span>
+              </div>
+              <i class="fa-solid fa-chevron-right text-gray-400 text-xs transition-transform" id="icon-jwt"></i>
+            </div>
+            <div class="plugin-body px-4 pb-4 pt-3 space-y-3" id="body-jwt">
+              <div>
+                <label class="block text-xs font-medium text-gray-500 mb-1">执行动作</label>
+                <select id="c-jwt-action" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm">
+                  <option value="block" selected>阻断请求</option>
+                  <option value="log">仅记录</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-gray-500 mb-1">请求头名称</label>
+                  <input type="text" value="Authorization" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm focus:outline-none focus:border-blue-400 focus:bg-white">
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-gray-500 mb-1">Token 必填</label>
+                  <select class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm">
+                    <option value="false">可选</option>
+                    <option value="true">必填</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- modelWhitelist -->
+          <div class="border border-gray-200 rounded-lg overflow-visible opacity-60" id="plugin-modelWhitelist">
+            <div class="flex items-center justify-between px-4 py-3 bg-gray-50 cursor-pointer select-none rounded-t-lg" onclick="togglePlugin('modelWhitelist')">
+              <div class="flex items-center gap-3 flex-wrap">
+                <label class="toggle-switch" onclick="event.stopPropagation()">
+                  <input type="checkbox" id="en-modelWhitelist" onchange="onPluginToggle('modelWhitelist')">
+                  <span class="toggle-slider"></span>
+                </label>
+                <span class="font-medium text-sm text-gray-800">模型白 / 黑名单策略</span>
+                <span class="plugin-help-anchor inline-flex" onclick="event.stopPropagation()" tabindex="0">
+                  <i class="fa-solid fa-circle-question text-[14px] text-gray-400 hover:text-blue-600 cursor-help" title="策略说明"></i>
+                  <span class="plugin-help-popover" role="tooltip">按白名单仅允许指定模型调用，或按黑名单拒绝指定模型；支持从模型列表多选与正则（如批量放行某系列模型），命中后按执行动作处理。</span>
+                </span>
+              </div>
+              <i class="fa-solid fa-chevron-right text-gray-400 text-xs transition-transform" id="icon-modelWhitelist"></i>
+            </div>
+            <div class="plugin-body px-4 pb-4 pt-3 space-y-3" id="body-modelWhitelist">
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-gray-500 mb-1">模式</label>
+                  <select class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm">
+                    <option value="false" selected>白名单模式（仅允许列表中的模型）</option>
+                    <option value="true">黑名单模式（拒绝列表中的模型）</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-gray-500 mb-1">执行动作</label>
+                  <select class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm">
+                    <option selected>阻断请求</option>
+                    <option>仅记录</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="block text-xs font-medium text-gray-500">模型列表</label>
+                  <span class="text-xs text-gray-400">可多选</span>
+                </div>
+                <div class="relative" id="mw-model-picker">
+                  <button type="button" onclick="toggleMwModelDropdown()" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-xs text-left flex items-center justify-between focus:outline-none focus:border-blue-400 focus:bg-white">
+                    <span id="mw-model-picker-label" class="text-gray-500">请选择模型</span>
+                    <i class="fa-solid fa-chevron-down text-gray-400 text-[10px]"></i>
+                  </button>
+                  <div id="mw-model-dropdown" class="hidden absolute z-10 mt-1 w-full max-h-40 overflow-y-auto bg-white border border-gray-200 rounded shadow-sm p-2 space-y-1"></div>
+                </div>
+                <div id="mw-selected-models" class="mt-2 flex flex-wrap gap-1"></div>
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="block text-xs font-medium text-gray-500">模型正则表达式</label>
+                  <span class="text-xs text-gray-400">每行一条</span>
+                </div>
+                <textarea rows="4" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-xs font-mono focus:outline-none focus:border-blue-400 focus:bg-white" placeholder="例如：public/qwen-.*">public/qwen-.*</textarea>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-3 pb-6">
+        <a href="/admin/security/policies.html" class="px-5 py-2 border border-gray-300 rounded text-gray-700 hover:bg-gray-50 text-sm transition-colors">取消</a>
+        <button id="policy-submit-btn" class="px-5 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 text-sm transition-colors">确定</button>
+      </div>
+    </div>
+
+    <!-- 抽屉：常用示例（放在 page-content 内，便于同端软切换） -->
+    <div id="example-drawer-overlay" class="fixed inset-0 bg-black/30 z-40 hidden" onclick="closeExampleDrawer()"></div>
+    <aside id="example-drawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-white border-l border-gray-200 shadow-2xl z-50 flex flex-col translate-x-full transition-transform">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200">
+        <h3 id="example-drawer-title" class="text-sm font-semibold text-gray-800">常用示例</h3>
+        <button type="button" onclick="closeExampleDrawer()" class="text-gray-400 hover:text-gray-600" aria-label="关闭">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="example-drawer-body" class="flex-1 overflow-y-auto px-5 py-4 space-y-5 text-sm text-gray-600"></div>
+    </aside>
+  </div>
+
+  <script>
+    const PLUGIN_ACTION_FIELDS = {
+      regexMatch: { selectId: 'c-regex-action', repliesId: 'regex-replies-field', maskHintId: 'regex-mask-hint' },
+      contains:   { selectId: 'c-contains-action', repliesId: 'contains-replies-field', maskHintId: 'contains-mask-hint' },
+    };
+
+    function setPolicyFormMode(mode) {
+      const isEdit = mode === 'edit';
+      const nameField = document.getElementById('policy-name-field');
+      const clusterField = document.getElementById('c-cluster');
+      if (nameField) nameField.classList.toggle('hidden', isEdit);
+      if (clusterField) {
+        clusterField.disabled = isEdit;
+        clusterField.classList.toggle('bg-gray-100', isEdit);
+        clusterField.classList.toggle('text-gray-500', isEdit);
+        clusterField.classList.toggle('cursor-not-allowed', isEdit);
+      }
+    }
+
+    function onPluginActionChange(pluginKey) { syncPluginActionFields(pluginKey); }
+    function syncPluginActionFields(pluginKey) {
+      const cfg = PLUGIN_ACTION_FIELDS[pluginKey];
+      if (!cfg) return;
+      const select = document.getElementById(cfg.selectId);
+      if (!select) return;
+      const repliesWrap = cfg.repliesId ? document.getElementById(cfg.repliesId) : null;
+      if (repliesWrap) repliesWrap.classList.toggle('hidden', select.value !== 'replace_random');
+      const maskHint = cfg.maskHintId ? document.getElementById(cfg.maskHintId) : null;
+      if (maskHint) maskHint.classList.toggle('hidden', select.value !== 'replace_mask');
+    }
+    function initPluginActionFields() {
+      syncPluginActionFields('regexMatch');
+      syncPluginActionFields('contains');
+    }
+
+    function resetPolicyPluginForm() {
+      const regexAction = document.getElementById('c-regex-action');
+      const containsAction = document.getElementById('c-contains-action');
+      const regexPatterns = document.getElementById('c-regex-patterns');
+      const containsWords = document.getElementById('c-contains-words');
+      if (regexAction) regexAction.value = 'block';
+      if (containsAction) containsAction.value = 'replace_random';
+      if (regexPatterns) regexPatterns.value = '';
+      if (containsWords) containsWords.value = '';
+      const jwtAction = document.getElementById('c-jwt-action');
+      if (jwtAction) jwtAction.value = 'block';
+      initPluginActionFields();
+    }
+
+    function applyPolicyPluginsToForm(policy) {
+      if (!policy || !policy.plugins) { resetPolicyPluginForm(); return; }
+      const r = policy.plugins.regexMatch;
+      const c = policy.plugins.contains;
+      const j = policy.plugins.jwt;
+      const setVal = (id, val) => { const el = document.getElementById(id); if (el && val != null) el.value = val; };
+      setVal('c-regex-action', (r && r.action) || 'block');
+      setVal('c-contains-action', (c && c.action) || 'replace_random');
+      setVal('c-regex-patterns', (r && r.patterns) || '');
+      setVal('c-contains-words', (c && c.words) || '');
+      if (r && r.replies) setVal('c-regex-resp', r.replies);
+      if (c && c.replies) setVal('c-contains-resp', c.replies);
+      setVal('c-jwt-action', (j && j.action) || 'block');
+      initPluginActionFields();
+    }
+
+    // 折叠
+    function togglePlugin(id) {
+      const body = document.getElementById('body-' + id);
+      const icon = document.getElementById('icon-' + id);
+      const isOpen = body.classList.contains('open');
+      body.classList.toggle('open', !isOpen);
+      icon.style.transform = isOpen ? '' : 'rotate(180deg)';
+    }
+    function onPluginToggle(id) {
+      const enabled = document.getElementById('en-' + id).checked;
+      const card = document.getElementById('plugin-' + id);
+      const body = document.getElementById('body-' + id);
+      const icon = document.getElementById('icon-' + id);
+      card.classList.toggle('opacity-60', !enabled);
+      if (enabled) {
+        body.classList.add('open');
+        icon.style.transform = 'rotate(180deg)';
+        icon.className = 'fa-solid fa-chevron-down text-gray-400 text-xs transition-transform';
+      } else {
+        body.classList.remove('open');
+        icon.style.transform = '';
+        icon.className = 'fa-solid fa-chevron-right text-gray-400 text-xs transition-transform';
+      }
+    }
+
+    // 抽屉
+    function openExampleDrawer(type) {
+      const S = window.HydraSecurity;
+      const data = S && S.POLICY_EXAMPLE_DRAWER[type];
+      const overlay = document.getElementById('example-drawer-overlay');
+      const drawer = document.getElementById('example-drawer');
+      const title = document.getElementById('example-drawer-title');
+      const body = document.getElementById('example-drawer-body');
+      if (!data || !overlay || !drawer || !title || !body) return;
+      title.textContent = data.title;
+      body.innerHTML = `
+        <p class="text-xs text-gray-500">${data.intro}</p>
+        ${data.groups.map(group => `
+          <section>
+            <h4 class="text-xs font-semibold text-gray-700 mb-2">${S.escapeHtml(group.name)}</h4>
+            <div class="space-y-1.5">
+              ${group.items.map(item => `<div class="bg-gray-50 border border-gray-100 rounded px-3 py-2 font-mono text-xs text-gray-600">${S.escapeHtml(item)}</div>`).join('')}
+            </div>
+          </section>
+        `).join('')}
+      `;
+      overlay.classList.remove('hidden');
+      drawer.classList.remove('translate-x-full');
+    }
+    function closeExampleDrawer() {
+      const overlay = document.getElementById('example-drawer-overlay');
+      const drawer = document.getElementById('example-drawer');
+      if (overlay) overlay.classList.add('hidden');
+      if (drawer) drawer.classList.add('translate-x-full');
+    }
+
+    // 模型多选
+    const MW_MODEL_OPTIONS = [
+      'public/qwen-turbo','public/qwen-plus','public/qwen-max',
+      'public/deepseek-chat','public/gpt-4o','public/claude-3-5-sonnet'
+    ];
+    const mwSelectedModels = new Set(['public/qwen-turbo', 'public/qwen-plus']);
+    function renderMwModelOptions() {
+      const dropdown = document.getElementById('mw-model-dropdown');
+      if (!dropdown) return;
+      dropdown.innerHTML = MW_MODEL_OPTIONS.map(model => `
+        <label class="flex items-center gap-2 px-1 py-1 rounded hover:bg-gray-50 cursor-pointer text-xs text-gray-700">
+          <input type="checkbox" ${mwSelectedModels.has(model) ? 'checked' : ''} onchange="onMwModelToggle('${model}', this.checked)">
+          <span>${model}</span>
+        </label>
+      `).join('');
+    }
+    function renderMwSelectedModels() {
+      const label = document.getElementById('mw-model-picker-label');
+      const selectedWrap = document.getElementById('mw-selected-models');
+      if (!label || !selectedWrap) return;
+      const list = Array.from(mwSelectedModels);
+      label.textContent = list.length ? `已选择 ${list.length} 个模型` : '请选择模型';
+      selectedWrap.innerHTML = list.length
+        ? list.map(m => `<span class="chip">${m}<span class="chip-remove" onclick="removeMwModel('${m}')" title="移除">×</span></span>`).join('')
+        : '<span class="text-xs text-gray-400">暂无已选模型</span>';
+    }
+    function onMwModelToggle(model, checked) {
+      if (checked) mwSelectedModels.add(model);
+      else mwSelectedModels.delete(model);
+      renderMwSelectedModels();
+    }
+    function removeMwModel(model) {
+      mwSelectedModels.delete(model);
+      renderMwModelOptions();
+      renderMwSelectedModels();
+    }
+    function toggleMwModelDropdown() {
+      const dropdown = document.getElementById('mw-model-dropdown');
+      if (dropdown) dropdown.classList.toggle('hidden');
+    }
+    function initMwModelPicker() {
+      renderMwModelOptions();
+      renderMwSelectedModels();
+      document.addEventListener('click', (event) => {
+        const picker = document.getElementById('mw-model-picker');
+        const dropdown = document.getElementById('mw-model-dropdown');
+        if (!picker || !dropdown) return;
+        if (!picker.contains(event.target)) dropdown.classList.add('hidden');
+      });
+    }
+
+    function init() {
+      const S = window.HydraSecurity;
+      if (!S) return;
+      const name = S.getQueryParam('name');
+      const isEdit = !!name;
+      const policy = isEdit ? S.findPolicy(name) : null;
+      document.getElementById('policy-form-title').textContent = isEdit ? '编辑策略' : '创建策略';
+      document.getElementById('policy-submit-btn').textContent = isEdit ? '保存策略' : '确定';
+      setPolicyFormMode(isEdit ? 'edit' : 'create');
+      if (policy) {
+        const cname = document.getElementById('c-name');
+        const cclu = document.getElementById('c-cluster');
+        if (cname) cname.value = policy.name;
+        if (cclu) cclu.value = policy.cluster || '';
+        applyPolicyPluginsToForm(policy);
+      } else {
+        resetPolicyPluginForm();
+      }
+      ['regexMatch','contains'].forEach(id => {
+        const icon = document.getElementById('icon-' + id);
+        if (icon) icon.style.transform = 'rotate(180deg)';
+      });
+      initMwModelPicker();
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeExampleDrawer(); });
+    }
+    (function registerPolicyCreatePage() {
+      if (window.__hydraPagePolicyCreate) {
+        if (document.body.classList.contains('shell-body')) init();
+        return;
+      }
+      window.__hydraPagePolicyCreate = true;
+      document.addEventListener('shell:mounted', init, { once: true });
+      document.addEventListener('shell:content-swapped', init);
+      if (document.body.classList.contains('shell-body')) init();
+    })();
+  </script>
+</body>
+</html>

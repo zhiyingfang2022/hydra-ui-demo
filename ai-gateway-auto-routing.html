@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hydra AI 网关 Auto 路由原型</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    .nav-item { color: #4b5563; }
+    .nav-item:hover { background: #f3f4f6; color: #1f2937; }
+    .nav-item.active { color: #2563eb; background: #eff6ff; border-right: 3px solid #2563eb; }
+    .sub-nav.active { color: #2563eb; background: #eff6ff; border-left-color: #2563eb; }
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+    .metric-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; box-shadow: 0 1px 2px rgb(15 23 42 / 0.04); }
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; }
+    .badge-green { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .badge-blue { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .badge-amber { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+    .badge-gray { background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; }
+    .badge-red { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+    .step-line { height: 2px; background: #dbeafe; flex: 1; margin-top: 15px; }
+    .step-dot { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: #2563eb; color: #fff; font-size: 12px; font-weight: 700; }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden bg-[#f5f6f8] text-gray-800">
+
+<header class="h-14 bg-[#343a40] text-white flex items-center justify-between px-4 flex-shrink-0 z-10">
+  <div class="flex items-center gap-4">
+    <i class="fa-solid fa-bars text-lg cursor-pointer text-gray-300"></i>
+    <div class="flex items-center gap-2 font-bold text-xl tracking-wide">
+      <i class="fa-solid fa-cube text-2xl"></i>
+      DaoCloud
+    </div>
+    <div class="hidden md:flex items-center gap-1 text-xs text-gray-300 ml-4">
+      <span>大模型服务平台</span>
+      <i class="fa-solid fa-chevron-right text-[10px]"></i>
+      <span id="top-mode-label">CSP 公有云</span>
+    </div>
+  </div>
+  <div class="flex items-center gap-3 text-gray-300">
+    <div class="bg-[#2b3035] rounded p-1 flex text-xs">
+      <button id="mode-csp" onclick="switchMode('csp')" class="px-3 py-1 rounded bg-blue-600 text-white">CSP</button>
+      <button id="mode-ws" onclick="switchMode('workspace')" class="px-3 py-1 rounded hover:text-white">Workspace</button>
+    </div>
+    <i class="fa-regular fa-circle-question text-lg cursor-pointer hover:text-white"></i>
+    <i class="fa-regular fa-bell text-lg cursor-pointer hover:text-white"></i>
+    <div class="flex items-center gap-2 cursor-pointer hover:text-white">
+      <i class="fa-solid fa-circle-user text-xl"></i>
+      <span class="text-sm">fang</span>
+      <i class="fa-solid fa-chevron-down text-xs"></i>
+    </div>
+  </div>
+</header>
+
+<div class="flex flex-1 overflow-hidden">
+  <aside class="w-64 bg-white border-r border-gray-200 flex-shrink-0 overflow-y-auto scrollbar-thin">
+    <div class="px-6 py-4 flex items-center gap-3">
+      <i class="fa-solid fa-brain text-xl text-gray-700"></i>
+      <div>
+        <div class="font-bold text-gray-800">大模型服务平台</div>
+        <div id="sidebar-subtitle" class="text-xs text-gray-400 mt-1">普通用户视图 · CSP</div>
+      </div>
+    </div>
+    <div id="workspace-switch" class="hidden px-4 pb-3">
+      <div class="border border-gray-200 rounded bg-gray-50 px-3 py-2 text-sm flex items-center justify-between">
+        <span><i class="fa-regular fa-building mr-2 text-gray-500"></i>研发工作空间</span>
+        <i class="fa-solid fa-chevron-down text-xs text-gray-400"></i>
+      </div>
+    </div>
+    <div class="border-t border-gray-100 mx-4"></div>
+
+    <ul class="text-sm mt-2 pb-6">
+      <li class="nav-item px-6 py-3 cursor-pointer flex items-center gap-3"><i class="fa-solid fa-cubes w-5"></i> 模型广场</li>
+      <li class="px-6 py-3 flex items-center justify-between text-gray-800 font-medium cursor-pointer">
+        <div class="flex items-center gap-3"><i class="fa-solid fa-flask w-5"></i> 模型体验</div>
+        <i class="fa-solid fa-chevron-down text-xs"></i>
+      </li>
+      <ul class="bg-gray-50 py-1">
+        <li class="nav-item px-10 py-2.5 cursor-pointer border-l-2 border-transparent">文本模型</li>
+        <li class="nav-item px-10 py-2.5 cursor-pointer border-l-2 border-transparent">图片模型</li>
+      </ul>
+      <li id="nav-model-management" class="hidden px-6 py-3 flex items-center justify-between text-gray-800 font-medium cursor-pointer">
+        <div class="flex items-center gap-3"><i class="fa-solid fa-layer-group w-5"></i> 模型管理</div>
+        <i class="fa-solid fa-chevron-down text-xs"></i>
+      </li>
+      <ul id="nav-model-management-children" class="hidden bg-gray-50 py-1">
+        <li id="nav-ws-serving" onclick="navTo('view-serving')" class="nav-item px-10 py-2.5 cursor-pointer border-l-2 border-transparent">模型部署</li>
+        <li class="nav-item px-10 py-2.5 cursor-pointer border-l-2 border-transparent">私有模型</li>
+      </ul>
+      <li id="nav-csp-serving" onclick="navTo('view-serving')" class="nav-item px-6 py-3 cursor-pointer flex items-center gap-3"><i class="fa-solid fa-server w-5"></i> 模型部署</li>
+      <li id="nav-files" class="hidden nav-item px-6 py-3 cursor-pointer flex items-center gap-3"><i class="fa-regular fa-folder-open w-5"></i> 文件存储</li>
+      <li class="nav-item px-6 py-3 cursor-pointer flex items-center gap-3"><i class="fa-solid fa-key w-5"></i> API Key 管理</li>
+      <li class="nav-item px-6 py-3 cursor-pointer flex items-center gap-3"><i class="fa-solid fa-chart-line w-5"></i> 用量统计</li>
+
+      <li class="px-6 py-3 flex items-center justify-between text-gray-800 font-medium cursor-pointer mt-2">
+        <div class="flex items-center gap-3"><i class="fa-solid fa-route w-5 text-gray-600"></i> AI 网关</div>
+        <i class="fa-solid fa-chevron-down text-xs"></i>
+      </li>
+      <ul class="bg-gray-50 py-1">
+        <li id="nav-overview" onclick="navTo('view-overview')" class="sub-nav active px-10 py-2.5 cursor-pointer border-l-2">路由概览</li>
+        <li id="nav-pools" onclick="navTo('view-pools')" class="sub-nav px-10 py-2.5 cursor-pointer border-l-2 border-transparent">自动路由池</li>
+        <li id="nav-records" onclick="navTo('view-records')" class="sub-nav px-10 py-2.5 cursor-pointer border-l-2 border-transparent">调用记录</li>
+      </ul>
+    </ul>
+  </aside>
+
+  <main class="flex-1 overflow-y-auto scrollbar-thin">
+    <section id="view-overview" class="view-section active p-6">
+      <div class="flex items-start justify-between mb-5">
+        <div>
+          <h1 class="text-xl font-bold">AI 网关 · 路由概览</h1>
+          <p id="overview-subtitle" class="text-sm text-gray-500 mt-1">查看平台托管 auto 入口的可用性、命中模型和用量趋势。</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="navTo('view-records')" class="border border-gray-300 bg-white hover:bg-gray-50 px-3 py-1.5 rounded text-sm">查看调用记录</button>
+          <button id="overview-create-btn" onclick="navTo('view-create')" class="hidden bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-sm">创建路由池</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-5">
+        <div class="metric-card p-4">
+          <div class="text-sm text-gray-500">Auto 可用性</div>
+          <div class="mt-2 flex items-end gap-2"><span class="text-2xl font-bold">99.96%</span><span class="text-xs text-green-600 mb-1">+0.12%</span></div>
+          <div class="text-xs text-gray-400 mt-2">最近 24 小时</div>
+        </div>
+        <div class="metric-card p-4">
+          <div class="text-sm text-gray-500">今日调用量</div>
+          <div class="mt-2 text-2xl font-bold">128,430</div>
+          <div id="metric-usage-hint" class="text-xs text-gray-400 mt-2">按账号账单归因</div>
+        </div>
+        <div class="metric-card p-4">
+          <div class="text-sm text-gray-500">Fallback 率</div>
+          <div class="mt-2 text-2xl font-bold">2.7%</div>
+          <div class="text-xs text-amber-600 mt-2">DeepSeek-R1 超时升高</div>
+        </div>
+        <div class="metric-card p-4">
+          <div class="text-sm text-gray-500">健康候选模型</div>
+          <div class="mt-2 text-2xl font-bold"><span id="healthy-count">6</span>/<span id="total-count">7</span></div>
+          <div class="text-xs text-gray-400 mt-2">稳定优先策略</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+        <div class="xl:col-span-2 metric-card">
+          <div class="px-5 py-4 border-b border-gray-100 flex justify-between items-center">
+            <div>
+              <h2 class="font-semibold">当前 auto 路由链路</h2>
+              <p class="text-xs text-gray-500 mt-1">请求模型为 `auto` 时，网关按以下顺序完成决策。</p>
+            </div>
+            <span class="badge badge-blue" id="route-pool-badge">auto-default · platform</span>
+          </div>
+          <div class="p-5">
+            <div class="flex items-start gap-2 mb-6">
+              <div class="text-center"><div class="step-dot">1</div><div class="text-xs mt-2 text-gray-600">API Key 鉴权</div></div>
+              <div class="step-line"></div>
+              <div class="text-center"><div class="step-dot">2</div><div class="text-xs mt-2 text-gray-600">能力过滤</div></div>
+              <div class="step-line"></div>
+              <div class="text-center"><div class="step-dot">3</div><div class="text-xs mt-2 text-gray-600">健康剔除</div></div>
+              <div class="step-line"></div>
+              <div class="text-center"><div class="step-dot">4</div><div class="text-xs mt-2 text-gray-600">Fallback</div></div>
+              <div class="step-line"></div>
+              <div class="text-center"><div class="step-dot">5</div><div class="text-xs mt-2 text-gray-600">用量归因</div></div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              <div class="border border-gray-200 rounded p-4">
+                <div class="flex items-center justify-between">
+                  <div class="font-medium">Qwen2.5-72B</div>
+                  <span class="badge badge-green">Healthy</span>
+                </div>
+                <div class="text-xs text-gray-500 mt-2">优先级 1 · chat / streaming / long-context</div>
+                <div class="text-xs text-gray-400 mt-3">P95 延迟 820ms · 今日命中 54%</div>
+              </div>
+              <div class="border border-gray-200 rounded p-4">
+                <div class="flex items-center justify-between">
+                  <div class="font-medium">DeepSeek-R1</div>
+                  <span class="badge badge-amber">Degraded</span>
+                </div>
+                <div class="text-xs text-gray-500 mt-2">优先级 2 · reasoning / chat</div>
+                <div class="text-xs text-gray-400 mt-3">P95 延迟 1.9s · 部分超时</div>
+              </div>
+              <div class="border border-gray-200 rounded p-4">
+                <div class="flex items-center justify-between">
+                  <div class="font-medium" id="third-candidate-name">GLM-4-9B</div>
+                  <span class="badge badge-green">Healthy</span>
+                </div>
+                <div class="text-xs text-gray-500 mt-2">优先级 3 · fallback</div>
+                <div class="text-xs text-gray-400 mt-3">P95 延迟 760ms · 今日命中 12%</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="metric-card">
+          <div class="px-5 py-4 border-b border-gray-100">
+            <h2 class="font-semibold">调用示例</h2>
+            <p class="text-xs text-gray-500 mt-1">普通用户只需把模型名设置为 auto。</p>
+          </div>
+          <div class="p-5">
+<pre class="bg-gray-900 text-gray-100 text-xs rounded p-4 overflow-x-auto"><code>curl https://chat.d.run/v1/chat/completions \
+  -H "Authorization: Bearer sk-***" \
+  -d '{
+    "model": "auto",
+    "messages": [
+      {"role": "user", "content": "介绍 Hydra"}
+    ]
+  }'</code></pre>
+            <div class="mt-4 p-3 bg-blue-50 border border-blue-100 rounded text-sm text-blue-800">
+              响应与 OpenAI 协议兼容；实际命中模型可在调用记录与用量统计中查看。
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-pools" class="view-section p-6">
+      <div class="flex items-start justify-between mb-5">
+        <div>
+          <h1 class="text-xl font-bold">自动路由池</h1>
+          <p id="pools-subtitle" class="text-sm text-gray-500 mt-1">CSP 普通用户默认只查看平台托管 auto 池；Workspace 管理员可维护本空间 auto 池。</p>
+        </div>
+        <button id="pool-create-btn" onclick="navTo('view-create')" class="hidden bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-sm">
+          创建路由池
+        </button>
+      </div>
+
+      <div class="bg-white rounded border border-gray-200 shadow-sm">
+        <div class="p-4 flex flex-wrap items-center justify-between gap-3 border-b border-gray-100">
+          <div class="flex gap-2">
+            <div class="relative w-72">
+              <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-gray-400 text-sm"></i>
+              <input type="text" placeholder="搜索路由池名称 / 对外模型名" class="w-full bg-gray-50 border border-gray-200 rounded-full py-1.5 pl-9 pr-4 text-sm focus:outline-none focus:border-blue-500">
+            </div>
+            <select class="bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm">
+              <option>全部状态</option>
+              <option>启用</option>
+              <option>异常</option>
+            </select>
+          </div>
+          <i class="fa-solid fa-rotate-right text-gray-500 cursor-pointer hover:text-blue-600"></i>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
+                <th class="py-3 px-4 font-normal">路由池</th>
+                <th class="py-3 px-4 font-normal">模式/归属</th>
+                <th class="py-3 px-4 font-normal">候选模型</th>
+                <th class="py-3 px-4 font-normal">策略</th>
+                <th class="py-3 px-4 font-normal">授权范围</th>
+                <th class="py-3 px-4 font-normal">状态</th>
+                <th class="py-3 px-4 font-normal text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="pool-table-body" class="text-sm text-gray-700"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-create" class="view-section p-6">
+      <div class="flex items-center gap-2 text-sm text-gray-500 mb-4">
+        <a href="#" onclick="navTo('view-pools')" class="hover:text-blue-600">自动路由池</a>
+        <i class="fa-solid fa-chevron-right text-xs"></i>
+        <span class="text-gray-800">创建 Workspace auto 路由池</span>
+      </div>
+      <div class="max-w-6xl space-y-5">
+        <div class="metric-card p-5">
+          <h2 class="font-semibold mb-4">基础信息</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <label class="block">
+              <span class="text-sm text-gray-700">路由池名称 <span class="text-red-500">*</span></span>
+              <input value="auto-rd-workspace" class="mt-1 w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+            </label>
+            <label class="block">
+              <span class="text-sm text-gray-700">对外模型名</span>
+              <input value="auto" disabled class="mt-1 w-full bg-gray-100 border border-gray-200 rounded px-3 py-2 text-sm text-gray-500">
+            </label>
+            <label class="block">
+              <span class="text-sm text-gray-700">路由池模式</span>
+              <select class="mt-1 w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-sm">
+                <option>Workspace 空间池</option>
+                <option disabled>CSP 账号私有池（V1）</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-sm text-gray-700">归属工作空间</span>
+              <input value="研发工作空间 / ws-1001" disabled class="mt-1 w-full bg-gray-100 border border-gray-200 rounded px-3 py-2 text-sm text-gray-500">
+            </label>
+          </div>
+        </div>
+
+        <div class="metric-card">
+          <div class="px-5 py-4 border-b border-gray-100 flex justify-between items-center">
+            <div>
+              <h2 class="font-semibold">候选模型</h2>
+              <p class="text-xs text-gray-500 mt-1">MVP 仅允许选择本工作空间模型服务，跨空间模型需平台管理员开放。</p>
+            </div>
+            <button class="border border-blue-600 text-blue-600 hover:bg-blue-50 px-3 py-1.5 rounded text-sm">添加模型服务</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left">
+              <thead>
+                <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
+                  <th class="py-3 px-4 font-normal">模型服务</th>
+                  <th class="py-3 px-4 font-normal">访问模型名</th>
+                  <th class="py-3 px-4 font-normal">能力标签</th>
+                  <th class="py-3 px-4 font-normal">健康状态</th>
+                  <th class="py-3 px-4 font-normal">优先级</th>
+                  <th class="py-3 px-4 font-normal">Fallback</th>
+                </tr>
+              </thead>
+              <tbody class="text-sm">
+                <tr class="border-b border-gray-100">
+                  <td class="py-3 px-4 font-medium">qwen2.5-7b-prod</td>
+                  <td class="py-3 px-4 text-gray-500">u-rd/qwen2.5-7b-prod</td>
+                  <td class="py-3 px-4"><span class="badge badge-blue">chat</span> <span class="badge badge-gray">streaming</span></td>
+                  <td class="py-3 px-4"><span class="badge badge-green">Healthy</span></td>
+                  <td class="py-3 px-4"><input value="1" class="w-16 border border-gray-200 rounded px-2 py-1"></td>
+                  <td class="py-3 px-4"><input value="1" class="w-16 border border-gray-200 rounded px-2 py-1"></td>
+                </tr>
+                <tr>
+                  <td class="py-3 px-4 font-medium">glm4-backup</td>
+                  <td class="py-3 px-4 text-gray-500">u-rd/glm4-backup</td>
+                  <td class="py-3 px-4"><span class="badge badge-blue">chat</span></td>
+                  <td class="py-3 px-4"><span class="badge badge-green">Healthy</span></td>
+                  <td class="py-3 px-4"><input value="2" class="w-16 border border-gray-200 rounded px-2 py-1"></td>
+                  <td class="py-3 px-4"><input value="2" class="w-16 border border-gray-200 rounded px-2 py-1"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="metric-card p-5">
+            <h2 class="font-semibold mb-4">路由策略</h2>
+            <div class="space-y-4">
+              <label class="block">
+                <span class="text-sm text-gray-700">策略类型</span>
+                <select class="mt-1 w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-sm">
+                  <option>稳定优先（MVP）</option>
+                  <option disabled>成本优先（V2）</option>
+                  <option disabled>低延迟优先（V2）</option>
+                </select>
+              </label>
+              <div class="grid grid-cols-2 gap-4">
+                <label class="block"><span class="text-sm text-gray-700">最大重试次数</span><input value="2" class="mt-1 w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-sm"></label>
+                <label class="block"><span class="text-sm text-gray-700">请求超时</span><input value="30s" class="mt-1 w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-sm"></label>
+              </div>
+            </div>
+          </div>
+          <div class="metric-card p-5">
+            <h2 class="font-semibold mb-4">授权与限流</h2>
+            <div class="space-y-4">
+              <label class="block">
+                <span class="text-sm text-gray-700">授权范围</span>
+                <select class="mt-1 w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-sm">
+                  <option>本工作空间全部 API Key</option>
+                  <option>指定 API Key</option>
+                  <option>指定用户组</option>
+                </select>
+              </label>
+              <div class="grid grid-cols-2 gap-4">
+                <label class="block"><span class="text-sm text-gray-700">QPM 限流</span><input value="600" class="mt-1 w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-sm"></label>
+                <label class="block"><span class="text-sm text-gray-700">Token/min</span><input value="200000" class="mt-1 w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-sm"></label>
+              </div>
+              <div class="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded p-3">
+                Workspace 模式下，用量归因到当前工作空间配额；跨空间模型默认不可选。
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="flex justify-end gap-3 pb-8">
+          <button onclick="navTo('view-pools')" class="border border-gray-300 bg-white hover:bg-gray-50 px-4 py-2 rounded text-sm">取消</button>
+          <button onclick="navTo('view-pools')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm">保存路由池</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-serving" class="view-section p-6">
+      <div class="flex items-start justify-between mb-5">
+        <div>
+          <h1 class="text-xl font-bold">模型部署</h1>
+          <p id="serving-subtitle" class="text-sm text-gray-500 mt-1">管理已部署的模型服务；Workspace 可将服务纳管到本空间 auto 路由池。</p>
+        </div>
+        <button id="serving-deploy-btn" onclick="navTo('view-serving-create')" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-sm">
+          <i class="fa-solid fa-plus mr-1"></i>新建部署
+        </button>
+      </div>
+
+      <div id="serving-auto-banner" class="hidden mb-5 metric-card p-4 border-blue-100 bg-blue-50/50">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="font-medium text-blue-900 flex items-center gap-2">
+              <i class="fa-solid fa-route text-blue-600"></i>
+              本空间 Auto 路由
+            </div>
+            <p class="text-sm text-blue-800/80 mt-1">对外模型名固定为 <code class="bg-white/80 px-1 rounded">auto</code>，调用时由网关在本空间候选池中自动选择健康模型。</p>
+          </div>
+          <button onclick="navTo('view-pools')" class="text-sm text-blue-700 hover:text-blue-900 border border-blue-200 bg-white px-3 py-1.5 rounded">管理自动路由池</button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded border border-gray-200 shadow-sm">
+        <div class="p-4 flex flex-wrap items-center justify-between gap-3 border-b border-gray-100">
+          <div class="relative w-72">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-gray-400 text-sm"></i>
+            <input type="text" placeholder="搜索模型服务名称" class="w-full bg-gray-50 border border-gray-200 rounded-full py-1.5 pl-9 pr-4 text-sm focus:outline-none focus:border-blue-500">
+          </div>
+          <select id="serving-auto-filter" class="bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm">
+            <option value="all">全部 Auto 状态</option>
+            <option value="in-pool">已加入 auto 池</option>
+            <option value="eligible">可加入 auto 池</option>
+            <option value="none">未纳管</option>
+          </select>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
+                <th class="py-3 px-4 font-normal">模型服务</th>
+                <th class="py-3 px-4 font-normal">访问模型名</th>
+                <th class="py-3 px-4 font-normal">状态</th>
+                <th class="py-3 px-4 font-normal">Auto 路由</th>
+                <th class="py-3 px-4 font-normal text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="serving-table-body" class="text-sm text-gray-700"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-serving-create" class="view-section p-6">
+      <div class="flex items-center gap-2 text-sm text-gray-500 mb-4">
+        <a href="#" onclick="navTo('view-serving')" class="hover:text-blue-600">模型部署</a>
+        <i class="fa-solid fa-chevron-right text-xs"></i>
+        <span class="text-gray-800">新建模型部署</span>
+      </div>
+      <div class="max-w-4xl space-y-5">
+        <div class="metric-card p-5">
+          <h2 class="font-semibold mb-4">部署信息</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <label class="block">
+              <span class="text-sm text-gray-700">模型服务名称 <span class="text-red-500">*</span></span>
+              <input value="qwen2.5-7b-prod" class="mt-1 w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+            </label>
+            <label class="block">
+              <span class="text-sm text-gray-700">基础模型</span>
+              <select class="mt-1 w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-sm">
+                <option>Qwen2.5-7B-Instruct</option>
+                <option>GLM-4-9B-Chat</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div id="serving-create-auto-card" class="hidden metric-card p-5 border-blue-100">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <h2 class="font-semibold flex items-center gap-2">
+                <i class="fa-solid fa-route text-blue-600"></i>
+                Auto 自动路由
+              </h2>
+              <p class="text-xs text-gray-500 mt-1">部署完成后可将该服务加入本工作空间 <code class="bg-gray-100 px-1 rounded">auto-rd-workspace</code> 候选池。</p>
+            </div>
+            <label class="toggle-auto flex items-center gap-2 cursor-pointer flex-shrink-0">
+              <input type="checkbox" id="serving-auto-enable" checked class="w-4 h-4 text-blue-600 rounded border-gray-300">
+              <span class="text-sm font-medium text-gray-700">加入 auto 路由池</span>
+            </label>
+          </div>
+          <div id="serving-auto-options" class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+            <label class="block">
+              <span class="text-sm text-gray-700">路由池</span>
+              <select class="mt-1 w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-sm">
+                <option>auto-rd-workspace</option>
+                <option>auto-long-context</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-sm text-gray-700">优先级</span>
+              <input value="3" class="mt-1 w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-sm">
+            </label>
+            <label class="block">
+              <span class="text-sm text-gray-700">Fallback 顺序</span>
+              <input value="3" class="mt-1 w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-sm">
+            </label>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <span class="badge badge-blue">chat</span>
+            <span class="badge badge-gray">streaming</span>
+          </div>
+        </div>
+
+        <div id="serving-create-auto-hint-csp" class="metric-card p-5 bg-gray-50">
+          <h2 class="font-semibold text-gray-800 flex items-center gap-2">
+            <i class="fa-solid fa-route text-gray-500"></i>
+            Auto 自动路由
+          </h2>
+          <p class="text-sm text-gray-600 mt-2">CSP 模式下，平台公共 <code class="bg-white px-1 rounded border">auto</code> 池由运营维护。账号内独享模型加入 auto 池规划在 V1，当前部署页仅展示纳管状态。</p>
+          <button onclick="navTo('view-overview')" class="mt-3 text-sm text-blue-600 hover:text-blue-800">查看平台 auto 路由概览 →</button>
+        </div>
+
+        <div class="flex justify-end gap-3 pb-8">
+          <button onclick="navTo('view-serving')" class="border border-gray-300 bg-white hover:bg-gray-50 px-4 py-2 rounded text-sm">取消</button>
+          <button onclick="navTo('view-serving')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm">确认部署</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-records" class="view-section p-6">
+      <div class="flex items-start justify-between mb-5">
+        <div>
+          <h1 class="text-xl font-bold">调用记录</h1>
+          <p class="text-sm text-gray-500 mt-1">查看 `model: auto` 每次调用的实际命中模型、fallback 和归因信息。</p>
+        </div>
+        <button class="border border-gray-300 bg-white hover:bg-gray-50 px-3 py-1.5 rounded text-sm">导出 CSV</button>
+      </div>
+      <div class="bg-white rounded border border-gray-200 shadow-sm">
+        <div class="p-4 flex flex-wrap gap-3 border-b border-gray-100">
+          <input class="bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm w-64" placeholder="搜索 API Key / 实际模型">
+          <select class="bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm"><option>全部路由池</option><option>auto-default</option><option>auto-rd-workspace</option></select>
+          <select class="bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm"><option>全部状态</option><option>成功</option><option>Fallback</option><option>失败</option></select>
+          <select class="bg-gray-50 border border-gray-200 rounded px-3 py-1.5 text-sm"><option>最近 24 小时</option><option>最近 7 天</option><option>自定义</option></select>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
+                <th class="py-3 px-4 font-normal">请求时间</th>
+                <th class="py-3 px-4 font-normal">请求模型</th>
+                <th class="py-3 px-4 font-normal">实际命中模型</th>
+                <th class="py-3 px-4 font-normal">路由池</th>
+                <th class="py-3 px-4 font-normal">账号/工作空间</th>
+                <th class="py-3 px-4 font-normal">Fallback</th>
+                <th class="py-3 px-4 font-normal">Token</th>
+                <th class="py-3 px-4 font-normal">延迟</th>
+                <th class="py-3 px-4 font-normal">状态</th>
+              </tr>
+            </thead>
+            <tbody id="record-table-body" class="text-sm text-gray-700"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  let currentMode = 'csp';
+
+  const pools = {
+    csp: [
+      { name: 'auto-default', model: 'auto', mode: 'CSP', owner: 'platform', candidates: '6 / 7 健康', policy: '稳定优先', auth: '全部付费账号', status: '启用', badge: 'badge-green' },
+      { name: 'auto-coding-preview', model: 'auto/coding', mode: 'CSP', owner: 'platform', candidates: '3 / 3 健康', policy: '稳定优先', auth: '白名单账号', status: '预览', badge: 'badge-amber' },
+    ],
+    workspace: [
+      { name: 'auto-rd-workspace', model: 'auto', mode: 'Workspace', owner: '研发工作空间', candidates: '2 / 2 健康', policy: '稳定优先', auth: '本空间 API Key', status: '启用', badge: 'badge-green' },
+      { name: 'auto-long-context', model: 'auto/long-context', mode: 'Workspace', owner: '研发工作空间', candidates: '1 / 2 健康', policy: '稳定优先', auth: '算法组', status: '异常', badge: 'badge-red' },
+    ],
+  };
+
+  const servings = {
+    csp: [
+      { name: 'deepseek-r1-serving', model: 'u-demo/deepseek-r1-serving', status: '运行中', statusBadge: 'badge-green', auto: '未纳管', autoBadge: 'badge-gray', autoDetail: '账号私有池 V1', canManage: false },
+      { name: 'qwen-coding-serving', model: 'u-demo/qwen-coding-serving', status: '运行中', statusBadge: 'badge-green', auto: '未纳管', autoBadge: 'badge-gray', autoDetail: '可联系运营纳管', canManage: false },
+    ],
+    workspace: [
+      { name: 'qwen2.5-7b-prod', model: 'u-rd/qwen2.5-7b-prod', status: '运行中', statusBadge: 'badge-green', auto: '已加入 auto 池', autoBadge: 'badge-green', autoDetail: 'auto-rd-workspace · 优先级 1', canManage: true },
+      { name: 'glm4-backup', model: 'u-rd/glm4-backup', status: '运行中', statusBadge: 'badge-green', auto: '已加入 auto 池', autoBadge: 'badge-green', autoDetail: 'auto-rd-workspace · fallback 2', canManage: true },
+      { name: 'llama-long-32k', model: 'u-rd/llama-long-32k', status: '异常', statusBadge: 'badge-red', auto: '可加入', autoBadge: 'badge-amber', autoDetail: '健康检查未通过', canManage: true },
+    ],
+  };
+
+  const records = {
+    csp: [
+      ['14:02:11', 'auto', 'public/qwen2.5-72b', 'auto-default', '主账号 daocloud-demo', '0', '2,384', '820ms', '成功', 'badge-green'],
+      ['14:01:48', 'auto', 'public/glm-4-9b', 'auto-default', '子账号 app-team', '1', '1,024', '1.4s', 'Fallback', 'badge-amber'],
+      ['13:59:03', 'auto', 'public/deepseek-r1', 'auto-default', '主账号 daocloud-demo', '0', '4,980', '1.9s', '成功', 'badge-green'],
+    ],
+    workspace: [
+      ['14:03:26', 'auto', 'u-rd/qwen2.5-7b-prod', 'auto-rd-workspace', '研发工作空间', '0', '1,760', '690ms', '成功', 'badge-green'],
+      ['14:00:02', 'auto', 'u-rd/glm4-backup', 'auto-rd-workspace', '研发工作空间', '1', '980', '1.1s', 'Fallback', 'badge-amber'],
+      ['13:55:37', 'auto', '-', 'auto-long-context', '研发工作空间', '2', '0', '-', '无可用候选', 'badge-red'],
+    ],
+  };
+
+  function setSidebarActive(viewId) {
+    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.sub-nav').forEach(el => el.classList.remove('active'));
+    const gatewayViews = ['view-overview', 'view-pools', 'view-create', 'view-records'];
+    if (gatewayViews.includes(viewId)) {
+      const navMap = { 'view-overview': 'nav-overview', 'view-pools': 'nav-pools', 'view-create': 'nav-pools', 'view-records': 'nav-records' };
+      const nav = document.getElementById(navMap[viewId]);
+      if (nav) nav.classList.add('active');
+      return;
+    }
+    if (viewId === 'view-serving' || viewId === 'view-serving-create') {
+      const isWs = currentMode === 'workspace';
+      const nav = document.getElementById(isWs ? 'nav-ws-serving' : 'nav-csp-serving');
+      if (nav) nav.classList.add('active');
+    }
+  }
+
+  function navTo(viewId) {
+    document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+    document.getElementById(viewId).classList.add('active');
+    setSidebarActive(viewId);
+  }
+
+  function switchMode(mode) {
+    currentMode = mode;
+    const isWs = mode === 'workspace';
+    document.getElementById('mode-csp').className = isWs ? 'px-3 py-1 rounded hover:text-white' : 'px-3 py-1 rounded bg-blue-600 text-white';
+    document.getElementById('mode-ws').className = isWs ? 'px-3 py-1 rounded bg-blue-600 text-white' : 'px-3 py-1 rounded hover:text-white';
+    document.getElementById('top-mode-label').textContent = isWs ? 'Workspace 企业私有化' : 'CSP 公有云';
+    document.getElementById('sidebar-subtitle').textContent = isWs ? '普通用户视图 · Workspace' : '普通用户视图 · CSP';
+    document.getElementById('workspace-switch').classList.toggle('hidden', !isWs);
+    document.getElementById('nav-model-management').classList.toggle('hidden', !isWs);
+    document.getElementById('nav-model-management-children').classList.toggle('hidden', !isWs);
+    document.getElementById('nav-csp-serving').classList.toggle('hidden', isWs);
+    document.getElementById('nav-files').classList.toggle('hidden', !isWs);
+    document.getElementById('pool-create-btn').classList.toggle('hidden', !isWs);
+    document.getElementById('overview-create-btn').classList.toggle('hidden', !isWs);
+    document.getElementById('overview-subtitle').textContent = isWs
+      ? '查看本工作空间 auto 路由池的健康状态、配额消耗和命中模型。'
+      : '查看平台托管 auto 入口的可用性、命中模型和用量趋势。';
+    document.getElementById('pools-subtitle').textContent = isWs
+      ? 'Workspace 管理员可创建并维护本空间 auto 路由池。'
+      : 'CSP 普通用户默认只查看平台托管 auto 池，账号私有池规划在 V1。';
+    document.getElementById('metric-usage-hint').textContent = isWs ? '按工作空间配额归因' : '按账号账单归因';
+    document.getElementById('healthy-count').textContent = isWs ? '2' : '6';
+    document.getElementById('total-count').textContent = isWs ? '2' : '7';
+    document.getElementById('route-pool-badge').textContent = isWs ? 'auto-rd-workspace · workspace' : 'auto-default · platform';
+    document.getElementById('third-candidate-name').textContent = isWs ? 'glm4-backup' : 'GLM-4-9B';
+    document.getElementById('serving-subtitle').textContent = isWs
+      ? '管理本工作空间模型服务；可将健康服务纳管到 auto 路由池，供 model: auto 调用。'
+      : '管理账号内独享模型服务；平台公共 auto 池由运营维护，独享模型纳管规划在 V1。';
+    document.getElementById('serving-auto-banner').classList.toggle('hidden', !isWs);
+    document.getElementById('serving-create-auto-card').classList.toggle('hidden', !isWs);
+    document.getElementById('serving-create-auto-hint-csp').classList.toggle('hidden', isWs);
+    renderPools();
+    renderRecords();
+    renderServings();
+    const activeView = document.querySelector('.view-section.active');
+    if (activeView) setSidebarActive(activeView.id);
+  }
+
+  function renderServings() {
+    const rows = servings[currentMode].map(item => `
+      <tr class="border-b border-gray-100 hover:bg-gray-50">
+        <td class="py-3 px-4 font-medium">${item.name}</td>
+        <td class="py-3 px-4 text-gray-500"><code class="bg-gray-100 px-1.5 py-0.5 rounded text-xs">${item.model}</code></td>
+        <td class="py-3 px-4"><span class="badge ${item.statusBadge}">${item.status}</span></td>
+        <td class="py-3 px-4">
+          <span class="badge ${item.autoBadge}">${item.auto}</span>
+          <div class="text-xs text-gray-500 mt-1">${item.autoDetail}</div>
+        </td>
+        <td class="py-3 px-4 text-right">
+          ${item.canManage
+            ? `<button onclick="navTo('view-pools')" class="text-blue-600 hover:text-blue-800 mr-3">路由池</button>
+               <button class="text-blue-600 hover:text-blue-800">编辑</button>`
+            : `<button onclick="navTo('view-overview')" class="text-blue-600 hover:text-blue-800">auto 说明</button>`}
+        </td>
+      </tr>
+    `).join('');
+    document.getElementById('serving-table-body').innerHTML = rows;
+  }
+
+  function renderPools() {
+    const rows = pools[currentMode].map(item => `
+      <tr class="border-b border-gray-100 hover:bg-gray-50">
+        <td class="py-3 px-4">
+          <div class="font-medium">${item.name}</div>
+          <div class="text-xs text-gray-500 mt-1">对外模型名：${item.model}</div>
+        </td>
+        <td class="py-3 px-4"><span class="badge badge-blue">${item.mode}</span><div class="text-xs text-gray-500 mt-1">${item.owner}</div></td>
+        <td class="py-3 px-4">${item.candidates}</td>
+        <td class="py-3 px-4">${item.policy}</td>
+        <td class="py-3 px-4">${item.auth}</td>
+        <td class="py-3 px-4"><span class="badge ${item.badge}">${item.status}</span></td>
+        <td class="py-3 px-4 text-right">
+          <button onclick="navTo('view-records')" class="text-blue-600 hover:text-blue-800 mr-3">记录</button>
+          <button class="text-blue-600 hover:text-blue-800 ${currentMode === 'csp' ? 'opacity-40 cursor-not-allowed' : ''}">编辑</button>
+        </td>
+      </tr>
+    `).join('');
+    document.getElementById('pool-table-body').innerHTML = rows;
+  }
+
+  function renderRecords() {
+    const rows = records[currentMode].map(row => `
+      <tr class="border-b border-gray-100 hover:bg-gray-50">
+        <td class="py-3 px-4 whitespace-nowrap">${row[0]}</td>
+        <td class="py-3 px-4"><code class="bg-gray-100 px-1.5 py-0.5 rounded">${row[1]}</code></td>
+        <td class="py-3 px-4">${row[2]}</td>
+        <td class="py-3 px-4">${row[3]}</td>
+        <td class="py-3 px-4">${row[4]}</td>
+        <td class="py-3 px-4">${row[5]}</td>
+        <td class="py-3 px-4">${row[6]}</td>
+        <td class="py-3 px-4">${row[7]}</td>
+        <td class="py-3 px-4"><span class="badge ${row[9]}">${row[8]}</span></td>
+      </tr>
+    `).join('');
+    document.getElementById('record-table-body').innerHTML = rows;
+  }
+
+  document.getElementById('serving-auto-enable')?.addEventListener('change', (e) => {
+    document.getElementById('serving-auto-options')?.classList.toggle('hidden', !e.target.checked);
+  });
+
+  renderPools();
+  renderRecords();
+  renderServings();
+</script>
+</body>
+</html>

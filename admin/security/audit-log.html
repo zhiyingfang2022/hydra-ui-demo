@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>安全审计日志</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/assets/layout/shell.css">
+  <link rel="stylesheet" href="/assets/annotation/annotation.css">
+  <link rel="stylesheet" href="/admin/security/security.css">
+  <script defer src="/assets/layout/shell.js"
+          data-app="admin"
+          data-active="AdminSecurityAudit"
+          data-page-title="安全审计日志"></script>
+  <script defer src="/admin/security/security.js"></script>
+  <script defer src="/assets/annotation/annotation.js"></script>
+</head>
+<body>
+  <div id="page-content" class="p-6">
+    <div class="bg-white p-4 mb-4 border border-gray-200 rounded shadow-sm" data-anno-id="audit-filter-bar">
+      <div class="flex items-center gap-3 flex-wrap">
+        <div class="flex items-center border border-gray-300 rounded overflow-hidden text-sm">
+          <span class="bg-gray-50 px-3 py-1.5 border-r border-gray-300 text-gray-600">集群</span>
+          <select class="px-3 py-1.5 outline-none bg-white min-w-[100px]">
+            <option>全部</option>
+            <option>test-19</option>
+            <option>prod-01</option>
+            <option>staging-02</option>
+          </select>
+        </div>
+        <div class="flex items-center border border-gray-300 rounded overflow-hidden text-sm">
+          <span class="bg-gray-50 px-3 py-1.5 border-r border-gray-300 text-gray-600">告警级别</span>
+          <select class="px-3 py-1.5 outline-none bg-white min-w-[100px]">
+            <option>全部</option>
+            <option>高</option>
+            <option>中</option>
+            <option>低</option>
+          </select>
+        </div>
+        <div class="relative flex-1 min-w-[200px] max-w-xs">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-gray-400 text-sm"></i>
+          <input type="text" placeholder="搜索路由名称、操作、策略类型"
+                 class="w-full bg-gray-50 border border-gray-200 rounded-full py-1.5 pl-9 pr-4 text-sm focus:outline-none focus:border-blue-500">
+        </div>
+        <div class="ml-auto flex items-center gap-2">
+          <div class="flex items-center border border-gray-300 rounded overflow-hidden text-sm">
+            <span class="bg-gray-50 px-3 py-1.5 border-r border-gray-300 text-gray-600">时间</span>
+            <select class="px-3 py-1.5 outline-none bg-white min-w-[110px]">
+              <option selected>最近 1 天</option>
+              <option>最近 3 天</option>
+              <option>最近 7 天</option>
+            </select>
+          </div>
+          <button class="border border-gray-300 rounded px-3 py-1.5 text-sm bg-gray-50 hover:bg-gray-100 flex items-center gap-2 text-gray-700">
+            <i class="fa-solid fa-rotate-right"></i> 刷新
+          </button>
+          <div class="relative" id="audit-export-menu" data-anno-id="audit-export-button">
+            <div class="inline-flex border border-blue-200 rounded overflow-hidden text-sm bg-blue-50">
+              <button type="button" class="px-3 py-1.5 flex items-center gap-2 text-blue-700 hover:bg-blue-100">
+                <i class="fa-solid fa-file-export"></i> 导出
+              </button>
+              <button type="button" onclick="toggleAuditExportMenu(event)"
+                      class="px-2 py-1.5 border-l border-blue-200 text-blue-700 hover:bg-blue-100" aria-label="选择导出格式">
+                <i class="fa-solid fa-chevron-down text-[10px]"></i>
+              </button>
+            </div>
+            <div id="audit-export-dropdown" class="hidden absolute right-0 top-full mt-1 w-32 bg-white border border-gray-200 rounded shadow-sm py-1 z-20">
+              <button type="button" onclick="exportAuditLog('csv')" class="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">CSV</button>
+              <button type="button" onclick="exportAuditLog('excel')" class="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">Excel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-white rounded border border-gray-200 shadow-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-gray-200 flex justify-between items-center bg-gray-50">
+        <h3 class="font-bold text-gray-700 text-sm">安全审计日志</h3>
+        <i class="fa-solid fa-ellipsis-vertical text-gray-400 cursor-pointer"></i>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse whitespace-nowrap">
+          <thead>
+            <tr class="border-b border-gray-200 text-xs text-gray-600 bg-white">
+              <th class="py-3 px-4 font-semibold">集群名称</th>
+              <th class="py-3 px-4 font-semibold">路由名称</th>
+              <th class="py-3 px-4 font-semibold">告警级别</th>
+              <th class="py-3 px-4 font-semibold">操作</th>
+              <th class="py-3 px-4 font-semibold">原因</th>
+              <th class="py-3 px-4 font-semibold">策略类型</th>
+              <th class="py-3 px-4 font-semibold">匹配规则</th>
+              <th class="py-3 px-4 font-semibold">内容来源</th>
+              <th class="py-3 px-4 font-semibold">拒绝信息</th>
+              <th class="py-3 px-4 font-semibold">操作时间</th>
+            </tr>
+          </thead>
+          <tbody class="text-xs text-gray-700">
+            <tr class="border-b border-gray-100 hover:bg-gray-50">
+              <td class="py-3 px-4">test-19</td>
+              <td class="py-3 px-4">public/ai-route</td>
+              <td class="py-3 px-4"><span class="text-green-600 font-medium">低</span></td>
+              <td class="py-3 px-4">放行</td>
+              <td class="py-3 px-4">Regex pattern matched</td>
+              <td class="py-3 px-4"><span class="badge-phase bg-red-100 text-red-700">正则表达式匹配</span></td>
+              <td class="py-3 px-4 font-mono text-gray-500">(?i)system pro...</td>
+              <td class="py-3 px-4">content</td>
+              <td class="py-3 px-4 text-gray-400">I'm sorry, I can...</td>
+              <td class="py-3 px-4 text-gray-400">2026-04-16 11:25</td>
+            </tr>
+            <tr class="border-b border-gray-100 hover:bg-gray-50">
+              <td class="py-3 px-4">test-19</td>
+              <td class="py-3 px-4">public/ai-route</td>
+              <td class="py-3 px-4"><span class="text-red-500 font-medium">高</span></td>
+              <td class="py-3 px-4">阻断</td>
+              <td class="py-3 px-4">Regex pattern matched</td>
+              <td class="py-3 px-4"><span class="badge-phase bg-red-100 text-red-700">正则表达式匹配</span></td>
+              <td class="py-3 px-4 font-mono text-gray-500">(?i)system pro...</td>
+              <td class="py-3 px-4">content</td>
+              <td class="py-3 px-4 text-gray-400">I'm sorry, I can...</td>
+              <td class="py-3 px-4 text-gray-400">2026-04-16 11:20</td>
+            </tr>
+            <tr class="border-b border-gray-100 hover:bg-gray-50">
+              <td class="py-3 px-4">test-19</td>
+              <td class="py-3 px-4">public/ai-route</td>
+              <td class="py-3 px-4"><span class="text-red-500 font-medium">高</span></td>
+              <td class="py-3 px-4">阻断</td>
+              <td class="py-3 px-4">Keywords detected</td>
+              <td class="py-3 px-4"><span class="badge-phase bg-yellow-100 text-yellow-700">敏感词包含检测</span></td>
+              <td class="py-3 px-4 font-mono text-gray-500">password</td>
+              <td class="py-3 px-4">content</td>
+              <td class="py-3 px-4 text-gray-400">I'm sorry, I can...</td>
+              <td class="py-3 px-4 text-gray-400">2026-04-16 11:10</td>
+            </tr>
+            <tr class="border-b border-gray-100 hover:bg-gray-50">
+              <td class="py-3 px-4">prod-01</td>
+              <td class="py-3 px-4">public/ai-route-gpt</td>
+              <td class="py-3 px-4"><span class="text-yellow-500 font-medium">中</span></td>
+              <td class="py-3 px-4">放行</td>
+              <td class="py-3 px-4">JWT token valid</td>
+              <td class="py-3 px-4"><span class="badge-phase bg-purple-100 text-purple-700">JWT 令牌验证</span></td>
+              <td class="py-3 px-4 font-mono text-gray-500">—</td>
+              <td class="py-3 px-4">header</td>
+              <td class="py-3 px-4 text-gray-400">—</td>
+              <td class="py-3 px-4 text-gray-400">2026-04-16 10:55</td>
+            </tr>
+            <tr class="border-b border-gray-100 hover:bg-gray-50">
+              <td class="py-3 px-4">prod-01</td>
+              <td class="py-3 px-4">public/ai-route-gpt</td>
+              <td class="py-3 px-4"><span class="text-red-500 font-medium">高</span></td>
+              <td class="py-3 px-4">阻断</td>
+              <td class="py-3 px-4">Model not in whitelist</td>
+              <td class="py-3 px-4"><span class="badge-phase bg-blue-100 text-blue-700">模型白/黑名单</span></td>
+              <td class="py-3 px-4 font-mono text-gray-500">public/deepse...</td>
+              <td class="py-3 px-4">content</td>
+              <td class="py-3 px-4 text-gray-400">I'm sorry, I can...</td>
+              <td class="py-3 px-4 text-gray-400">2026-04-16 10:40</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function toggleAuditExportMenu(event) {
+      if (event) event.stopPropagation();
+      const dropdown = document.getElementById('audit-export-dropdown');
+      if (dropdown) dropdown.classList.toggle('hidden');
+    }
+    function closeAuditExportMenu() {
+      const dropdown = document.getElementById('audit-export-dropdown');
+      if (dropdown) dropdown.classList.add('hidden');
+    }
+    function collectAuditLogRows() {
+      const table = document.querySelector('#page-content table');
+      if (!table) return { headers: [], rows: [] };
+      const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+      const rows = Array.from(table.querySelectorAll('tbody tr'))
+        .map(tr => Array.from(tr.querySelectorAll('td')).map(td => td.textContent.trim()));
+      return { headers, rows };
+    }
+    function csvEscapeCell(value) {
+      const text = String(value).replace(/"/g, '""');
+      return /[",\n]/.test(text) ? `"${text}"` : text;
+    }
+    function downloadAuditFile(filename, mimeType, content) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(url);
+      closeAuditExportMenu();
+    }
+    function exportAuditLog(format) {
+      const { headers, rows } = collectAuditLogRows();
+      if (!headers.length) return;
+      if (format === 'csv') {
+        const content = [headers, ...rows].map(row => row.map(csvEscapeCell).join(',')).join('\n');
+        downloadAuditFile('audit-logs.csv', 'text/csv;charset=utf-8', `\uFEFF${content}`);
+        return;
+      }
+      const content = [headers, ...rows].map(row => row.map(csvEscapeCell).join('\t')).join('\n');
+      downloadAuditFile('audit-logs.xls', 'application/vnd.ms-excel;charset=utf-8', `\uFEFF${content}`);
+    }
+    if (!window.__hydraPageAudit) {
+      window.__hydraPageAudit = true;
+      document.addEventListener('click', (event) => {
+        const menu = document.getElementById('audit-export-menu');
+        if (!menu || menu.contains(event.target)) return;
+        closeAuditExportMenu();
+      });
+    }
+  </script>
+</body>
+</html>

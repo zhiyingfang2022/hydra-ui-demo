@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>模型广场</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/assets/layout/shell.css">
+  <link rel="stylesheet" href="/assets/annotation/annotation.css">
+  <script defer src="/assets/layout/shell.js"
+          data-app="ws"
+          data-active="Repositories"
+          data-page-title="模型广场"></script>
+  <script defer src="/assets/annotation/annotation.js"></script>
+</head>
+<body>
+  <div id="page-content">
+    <div class="shell-placeholder">
+      <div class="shell-placeholder-card">
+        <h1>
+          模型广场
+          <span class="shell-placeholder-tag">已上线</span>
+        </h1>
+        <p>这是大模型服务平台 Workspace 模式的默认落地页。该功能已在生产环境上线，原型工程不再补充界面细节。</p>
+
+        <div class="shell-placeholder-hint">
+          <i class="fa-solid fa-circle-info mr-1"></i>
+          <strong>关于本 Demo 工程</strong><br>
+          这里用来承载大模型平台新增功能 / 迭代的 PRD 与高保真原型，供研发、测试评审使用。<br>
+          左侧菜单结构与生产环境保持一致；带 <span class="shell-menu-badge" style="background:#2563eb;color:#fff;padding:1px 5px;border-radius:3px;font-size:10px;">新</span> 角标的菜单项为可点击的新增原型；其余已上线功能仅占位、不可点。
+        </div>
+
+        <div class="shell-placeholder-demo-list">
+          <h2>Demo 工程已沉淀的新增原型</h2>
+          <ul>
+            <li>
+              <a href="/admin/security/policies.html">
+                <span>运维管理 · 安全 · 策略管理</span>
+                <i class="fa-solid fa-arrow-right ml-auto"></i>
+              </a>
+            </li>
+            <li>
+              <a href="/admin/security/audit-log.html">
+                <span>运维管理 · 安全 · 安全审计日志</span>
+                <i class="fa-solid fa-arrow-right ml-auto"></i>
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <p class="mt-6 text-xs text-gray-400">
+          PRD 文档统一存放在仓库 <code class="bg-gray-100 px-1 rounded">docs/</code> 目录，与对应原型 html 一一对应。
+        </p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

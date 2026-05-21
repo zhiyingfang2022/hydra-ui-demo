@@ -1,0 +1,129 @@
+{
+  "apps": {
+    "admin": {
+      "title": "大模型平台",
+      "subtitle": "运维管理",
+      "icon": "fa-brands fa-connectdevelop",
+      "showModeTabs": false,
+      "workspaceSwitcher": false,
+      "items": [
+        { "id": "AdminModels",       "title": "模型广场管理", "icon": "fa-solid fa-cubes",          "implemented": true },
+        { "id": "AdminMaasServings", "title": "MaaS 模型管理", "icon": "fa-solid fa-microchip",      "implemented": true },
+        { "id": "AdminFilesStorage", "title": "文件存储管理", "icon": "fa-regular fa-folder-open",  "implemented": true },
+        {
+          "id": "AdminSecurity",
+          "title": "安全",
+          "icon": "fa-solid fa-shield-halved",
+          "isNew": true,
+          "children": [
+            { "id": "AdminSecurityPolicies", "title": "策略管理",     "href": "/admin/security/policies.html",  "isNew": true },
+            { "id": "AdminSecurityAudit",    "title": "安全审计日志", "href": "/admin/security/audit-log.html", "isNew": true }
+          ]
+        }
+      ],
+      "footer": {
+        "sectionTitle": "普通用户",
+        "label": "普通用户视图",
+        "icon": "fa-solid fa-arrow-right-from-bracket",
+        "targetMode": "user"
+      }
+    },
+
+    "ws": {
+      "title": "大模型服务平台",
+      "subtitle": "普通用户视图 · Workspace",
+      "icon": "fa-solid fa-brain",
+      "showModeTabs": true,
+      "workspaceSwitcher": true,
+      "items": [
+        { "id": "Repositories", "title": "模型广场", "icon": "fa-solid fa-cubes", "href": "/ws/repositories.html", "implemented": true, "landing": true },
+        {
+          "id": "Playground",
+          "title": "模型体验",
+          "icon": "fa-solid fa-flask",
+          "implemented": true,
+          "children": [
+            { "id": "TextGeneration",  "title": "文本模型", "implemented": true },
+            { "id": "ImageGeneration", "title": "图片模型", "implemented": true }
+          ]
+        },
+        {
+          "id": "ModelManagement",
+          "title": "模型服务",
+          "icon": "fa-solid fa-layer-group",
+          "implemented": true,
+          "children": [
+            { "id": "Servings",      "title": "模型部署", "implemented": true },
+            { "id": "PrivateModels", "title": "模型管理", "implemented": true }
+          ]
+        },
+        {
+          "id": "ModelFineTuning",
+          "title": "模型微调",
+          "icon": "fa-solid fa-flask-vial",
+          "implemented": true,
+          "children": [
+            { "id": "Datasets",        "title": "数据集",   "implemented": true },
+            { "id": "FineTuneConfig",  "title": "微调配置", "implemented": true },
+            { "id": "FineTuneJob",     "title": "微调任务", "implemented": true }
+          ]
+        },
+        { "id": "FilesStorage", "title": "文件存储",     "icon": "fa-regular fa-folder-open", "implemented": true },
+        { "id": "ApiKeys",      "title": "API Key 管理", "icon": "fa-solid fa-key",           "implemented": true },
+        { "id": "Usage",        "title": "用量统计",     "icon": "fa-solid fa-chart-line",    "implemented": true }
+      ],
+      "footer": {
+        "sectionTitle": "平台管理员",
+        "label": "运维管理",
+        "icon": "fa-solid fa-user-shield",
+        "targetMode": "admin"
+      }
+    },
+
+    "csp": {
+      "title": "大模型服务平台",
+      "subtitle": "普通用户视图 · CSP",
+      "icon": "fa-solid fa-brain",
+      "showModeTabs": true,
+      "workspaceSwitcher": false,
+      "items": [
+        { "id": "Repositories", "title": "模型广场", "icon": "fa-solid fa-cubes", "href": "/csp/repositories.html", "implemented": true, "landing": true },
+        {
+          "id": "Playground",
+          "title": "模型体验",
+          "icon": "fa-solid fa-flask",
+          "implemented": true,
+          "children": [
+            { "id": "TextGeneration",  "title": "文本模型", "implemented": true },
+            { "id": "ImageGeneration", "title": "图片模型", "implemented": true }
+          ]
+        },
+        { "id": "Servings", "title": "模型部署",     "icon": "fa-solid fa-server",     "implemented": true },
+        { "id": "ApiKeys",  "title": "API Key 管理", "icon": "fa-solid fa-key",        "implemented": true },
+        { "id": "Usage",    "title": "用量统计",     "icon": "fa-solid fa-chart-line", "implemented": true }
+      ],
+      "footer": {
+        "sectionTitle": "平台管理员",
+        "label": "运维管理",
+        "icon": "fa-solid fa-user-shield",
+        "targetMode": "admin"
+      }
+    }
+  },
+
+  "_doc": {
+    "字段说明": {
+      "implemented": "true 表示真实产品已上线，菜单项不可点（外观与普通菜单一致，hover tooltip：本功能已上线，详见生产环境）",
+      "isNew": "true 表示 demo 中新增的原型，菜单项加蓝色 '新' 标签",
+      "href": "新增功能填实际 html 路径；已上线功能可留空（除 landing 落地页外）",
+      "landing": "true 表示该项是模式入口落地页（CSP/WS 模型广场），不灰显但 hover 显示已上线提示",
+      "children": "二级子菜单",
+      "footer.targetMode": "user / admin，控制侧栏底部切换跳转：user 跳本模式入口，admin 跳运维管理入口"
+    },
+    "新增功能流程": [
+      "1. 在 items 中加菜单项，填 href 和 isNew:true",
+      "2. 按 href 路径新建对应 html（参考 admin/security/policies.html 模板）",
+      "3. PRD 文档放在 /docs 下，与 html 一一对应"
+    ]
+  }
+}

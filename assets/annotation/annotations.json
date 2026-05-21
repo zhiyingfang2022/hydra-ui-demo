@@ -1,9 +1,8 @@
 {
-  "/index.html": [
+  "/admin/security/policies.html": [
     {
       "id": "A-01",
       "anchorType": "selector",
-      "viewId": "view-policy-list",
       "target": "[data-anno-id='policy-list-title']",
       "title": "策略管理全局",
       "spec": "1. 目前每个集群在安装 hydra-agent 后，平台会自动初始化一个空的安全策略，用户可以进行编辑操作；\n\n2. 当前阶段一个集群一个全局安全策略，后续再考虑基于模型、agent 去做差异化策略配置；",
@@ -16,7 +15,6 @@
     {
       "id": "A-02",
       "anchorType": "selector",
-      "viewId": "view-policy-list",
       "target": "[data-anno-id='policy-search-input']",
       "title": "策略搜索输入框",
       "spec": "输入时实时过滤，不需要额外点击搜索按钮；输入内容为空时恢复全部列表。",
@@ -24,11 +22,12 @@
       "types": [
         "交互"
       ]
-    },
+    }
+  ],
+  "/admin/security/policy-create.html": [
     {
       "id": "A-03",
       "anchorType": "selector",
-      "viewId": "view-policy-create",
       "target": "[data-anno-id='policy-plugin-regex']",
       "title": "正则策略配置卡片",
       "spec": "策略开关开启时默认展开参数区；关闭时参数区折叠并置灰展示。",
@@ -38,9 +37,52 @@
       ]
     },
     {
+      "id": "A-08",
+      "anchorType": "absolute",
+      "positionSpace": "content",
+      "x": 0.38606029619124266,
+      "y": 0.1306205831801028,
+      "title": "集群",
+      "types": [
+        "交互"
+      ],
+      "spec": "仅做展示，不支持修改",
+      "placement": "right",
+      "updatedAt": 1778669792983
+    },
+    {
+      "id": "A-09",
+      "anchorType": "absolute",
+      "positionSpace": "content",
+      "x": 0.15312930926605683,
+      "y": 0.20759389727435237,
+      "title": "策略默认状态",
+      "types": [
+        "交互"
+      ],
+      "spec": "每个集群初始化后，每个策略都是默认关闭",
+      "placement": "right",
+      "updatedAt": 1778669826937
+    },
+    {
+      "id": "A-10",
+      "anchorType": "absolute",
+      "positionSpace": "content",
+      "x": 0.1446313394773346,
+      "y": 0.3428592534939571,
+      "title": "正则匹配模式",
+      "types": [
+        "交互"
+      ],
+      "spec": "输入框默认为空",
+      "placement": "right",
+      "updatedAt": 1778669924621
+    }
+  ],
+  "/admin/security/audit-log.html": [
+    {
       "id": "A-04",
       "anchorType": "selector",
-      "viewId": "view-audit-log",
       "target": "[data-anno-id='audit-filter-bar']",
       "title": "审计日志筛选区",
       "spec": "筛选条件按集群、级别、关键词、时间进行分组，刷新与导出按钮放在同一操作区。",
@@ -52,7 +94,6 @@
     {
       "id": "A-05",
       "anchorType": "selector",
-      "viewId": "view-audit-log",
       "target": "[data-anno-id='audit-export-button']",
       "title": "导出操作按钮",
       "spec": "导出按钮使用次强调色，与刷新按钮有视觉区分，保持在筛选区右侧固定顺序。",
@@ -60,37 +101,6 @@
       "types": [
         "可用性"
       ]
-    },
-    {
-      "id": "A-08",
-      "anchorType": "absolute",
-      "positionSpace": "content",
-      "viewId": "view-policy-create",
-      "x": 0.3934682977059778,
-      "y": 0.12833859483339755,
-      "title": "集群",
-      "types": [
-        "交互"
-      ],
-      "spec": "仅做展示，不支持修改",
-      "placement": "right",
-      "updatedAt": 1778649997236
-    },
-    {
-      "id": "A-09",
-      "anchorType": "absolute",
-      "positionSpace": "content",
-      "viewId": "view-policy-create",
-      "x": 0.14820833701384528,
-      "y": 0.2074207370564089,
-      "title": "每个集群初始化后，每个策略都是默认关闭",
-      "types": [
-        "交互",
-        "业务规则"
-      ],
-      "spec": "每个集群初始化后，每个策略都是默认关闭",
-      "placement": "right",
-      "updatedAt": 1778650029391
     }
   ]
 }

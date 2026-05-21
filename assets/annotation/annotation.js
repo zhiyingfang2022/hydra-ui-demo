@@ -2,7 +2,7 @@
     const STORAGE_ENABLED_KEY = "hydra.annotation.enabled";
     const STORAGE_EDIT_KEY = "hydra.annotation.edit";
     const STORAGE_DATA_PREFIX = "hydra.annotations:";
-    const DATA_URL = "assets/annotation/annotations.json";
+    const DATA_URL = "/assets/annotation/annotations.json";
     const DEFAULT_TYPE_OPTIONS = ["交互", "视觉", "文案", "业务规则", "可用性", "信息架构"];
 
     const FALLBACK_DATA = {
@@ -808,10 +808,10 @@
 
     async function init() {
         if (state.initialized) return;
-        state.initialized = true;
         state.pagePath = currentPagePath();
         dom.root = document.getElementById("annotation-root");
-        if (!dom.root) return;
+        if (!dom.root) return; // 等待 shell.js 注入后再 init
+        state.initialized = true;
 
         dom.overlay = createNode("div", "ann-overlay");
         dom.root.appendChild(dom.overlay);
@@ -829,5 +829,25 @@
         setEditMode(storedEdit === "1");
     }
 
+    async function reloadForPage() {
+        if (!state.initialized || !dom.root) {
+            await init();
+            return;
+        }
+        state.pagePath = currentPagePath();
+        closeCard();
+        state.annotations = await loadAnnotations();
+        state.annotations = state.annotations.map((a) => normalizeAnnotation(a));
+        persistAnnotations();
+        renderDots();
+        reflow();
+    }
+
+    // 首次尝试：DOM 就绪后（页面如果自己有 #annotation-root，立刻初始化）
     document.addEventListener("DOMContentLoaded", init);
+    // 兼容 shell.js 异步注入 #annotation-root 的场景
+    document.addEventListener("shell:mounted", init);
+    // 同端软切换后刷新当前页批注
+    document.addEventListener("shell:content-swapped", reloadForPage);
+    document.addEventListener("shell:app-switched", reloadForPage);
 })();
