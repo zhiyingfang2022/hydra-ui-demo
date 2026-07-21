@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>模型广场v1</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/assets/layout/shell.css">
+  <link rel="stylesheet" href="/assets/annotation/annotation.css">
+  <link rel="stylesheet" href="/assets/repositories/repositories.css">
+  <script defer src="/assets/layout/shell.js"
+          data-app="csp"
+          data-active="CspRepositoriesV1"
+          data-page-title="模型广场v1"></script>
+  <script defer src="/assets/repositories/data.js"></script>
+  <script defer src="/assets/annotation/annotation.js"></script>
+</head>
+<body>
+  <div id="page-content" class="p-6">
+    <!-- 页面标题 -->
+    <div class="flex items-center gap-3 mb-5" data-anno-id="repo-page-title">
+      <i class="fa-solid fa-cubes text-xl text-gray-500"></i>
+      <h1 class="text-xl font-bold text-gray-800">模型广场</h1>
+    </div>
+
+    <!-- 面包屑 -->
+    <div class="text-sm text-gray-400 mb-5">
+      <span class="text-gray-500">模型广场</span>
+    </div>
+
+    <!-- 搜索栏 -->
+    <div class="mb-4" data-anno-id="repo-search">
+      <div class="repo-search-wrapper">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input id="repo-search-input" type="text" placeholder="搜索" class="repo-search-input">
+      </div>
+    </div>
+
+    <!-- 提供商筛选 -->
+    <div class="repo-filter-bar" data-anno-id="repo-provider-filter">
+      <span class="repo-filter-label">提供商</span>
+      <div class="repo-filter-chips" id="provider-chips"></div>
+    </div>
+
+    <!-- 模型标签筛选 -->
+    <div class="repo-filter-bar mt-3 mb-6" data-anno-id="repo-tag-filter">
+      <span class="repo-filter-label">模型标签</span>
+      <div class="repo-filter-chips" id="tag-chips"></div>
+    </div>
+
+    <!-- 模型卡片网格 -->
+    <div class="repo-grid" id="repo-grid" data-anno-id="repo-model-grid"></div>
+
+    <!-- 分页 -->
+    <div class="repo-pagination" id="repo-pagination" data-anno-id="repo-pagination"></div>
+  </div>
+
+  <script>
+    (function () {
+      var currentProvider = 'all';
+      var currentTag = 'all';
+      var currentKeyword = '';
+
+      function escapeHtml(str) {
+        var div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+      }
+
+      function toast(msg) {
+        var el = document.getElementById('hydra-toast');
+        if (!el) {
+          el = document.createElement('div');
+          el.id = 'hydra-toast';
+          el.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-gray-800 text-white text-sm rounded shadow-lg opacity-0 transition-opacity pointer-events-none';
+          document.body.appendChild(el);
+        }
+        el.textContent = msg;
+        requestAnimationFrame(function () { el.style.opacity = '1'; });
+        clearTimeout(el.__t);
+        el.__t = setTimeout(function () { el.style.opacity = '0'; }, 2200);
+      }
+
+      function renderProviderChips() {
+        var container = document.getElementById('provider-chips');
+        if (!container) return;
+        var M = window.HydraRepositories;
+        if (!M) return;
+        container.innerHTML = M.PROVIDERS.map(function (p) {
+          var cls = p.id === currentProvider ? 'repo-chip active' : 'repo-chip';
+          return '<span class="' + cls + '" data-provider="' + p.id + '">' + escapeHtml(p.name) + '</span>';
+        }).join('');
+      }
+
+      function renderTagChips() {
+        var container = document.getElementById('tag-chips');
+        if (!container) return;
+        var M = window.HydraRepositories;
+        if (!M) return;
+        container.innerHTML = M.TAGS.map(function (t) {
+          var cls = t.id === currentTag ? 'repo-chip active' : 'repo-chip';
+          return '<span class="' + cls + '" data-tag="' + t.id + '">' + escapeHtml(t.name) + '</span>';
+        }).join('');
+      }
+
+      function getTagClass(tag) {
+        if (tag === '函数调用') return 'repo-tag repo-tag--func';
+        if (tag === '图片理解') return 'repo-tag repo-tag--vision';
+        return 'repo-tag';
+      }
+
+      function renderModelCard(model) {
+        var tagsHtml = model.tags.map(function (t) {
+          return '<span class="' + getTagClass(t) + '">' + escapeHtml(t) + '</span>';
+        }).join('');
+
+        var actionsHtml = model.actions.map(function (action) {
+          if (action === '体验') {
+            return '<button class="repo-btn repo-btn--primary" onclick="window.__repoAction(\'' + model.id + '\',\'' + action + '\')">' + escapeHtml(action) + '</button>';
+          }
+          return '<button class="repo-btn" onclick="window.__repoAction(\'' + model.id + '\',\'' + action + '\')">' + escapeHtml(action) + '</button>';
+        }).join('');
+
+        var hotIcon = model.hot ? '<span class="hot-icon">🔥</span>' : '';
+
+        return '<div class="repo-card">' +
+          '<div class="repo-card-header">' +
+            '<img class="repo-card-logo" src="' + escapeHtml(model.logo) + '" alt="' + escapeHtml(model.name) + '" onerror="this.style.display=\'none\'">' +
+            '<div class="repo-card-title-area">' +
+              '<div class="repo-card-name" title="' + escapeHtml(model.name) + '">' + hotIcon + escapeHtml(model.name) + '</div>' +
+              '<div class="repo-card-tags">' + tagsHtml + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="repo-card-desc">' + escapeHtml(model.description) + '</div>' +
+          '<div class="repo-card-footer">' +
+            '<span class="repo-card-provider">' + escapeHtml(model.provider) + '</span>' +
+            '<span class="repo-card-date">' + escapeHtml(model.updatedAt) + '</span>' +
+          '</div>' +
+          '<div class="repo-card-actions">' + actionsHtml + '</div>' +
+        '</div>';
+      }
+
+      function renderGrid() {
+        var container = document.getElementById('repo-grid');
+        var pagination = document.getElementById('repo-pagination');
+        if (!container) return;
+        var M = window.HydraRepositories;
+        if (!M) {
+          container.innerHTML = '<div class="repo-empty"><i class="fa-solid fa-spinner fa-spin mr-2"></i>数据加载中…</div>';
+          return;
+        }
+
+        var models = M.filterModels(currentProvider, currentTag, currentKeyword);
+
+        if (!models.length) {
+          container.innerHTML = '<div class="repo-empty"><i class="fa-regular fa-folder-open mr-2"></i>暂无数据</div>';
+          if (pagination) pagination.innerHTML = '';
+          return;
+        }
+
+        container.innerHTML = models.map(renderModelCard).join('');
+
+        if (pagination) {
+          pagination.innerHTML = '<span>共 ' + models.length + ' 项</span>';
+        }
+      }
+
+      function bindEvents() {
+        var providerContainer = document.getElementById('provider-chips');
+        if (providerContainer) {
+          providerContainer.addEventListener('click', function (e) {
+            var chip = e.target.closest('[data-provider]');
+            if (!chip) return;
+            currentProvider = chip.dataset.provider;
+            renderProviderChips();
+            renderGrid();
+          });
+        }
+
+        var tagContainer = document.getElementById('tag-chips');
+        if (tagContainer) {
+          tagContainer.addEventListener('click', function (e) {
+            var chip = e.target.closest('[data-tag]');
+            if (!chip) return;
+            currentTag = chip.dataset.tag;
+            renderTagChips();
+            renderGrid();
+          });
+        }
+
+        var searchInput = document.getElementById('repo-search-input');
+        if (searchInput) {
+          var timer = null;
+          searchInput.addEventListener('input', function () {
+            clearTimeout(timer);
+            timer = setTimeout(function () {
+              currentKeyword = searchInput.value.trim();
+              renderGrid();
+            }, 200);
+          });
+        }
+      }
+
+      window.__repoAction = function (modelId, action) {
+        toast(action + '（mock）— ' + modelId);
+      };
+
+      function boot() {
+        if (!window.HydraRepositories) {
+          var tries = 0;
+          var interval = setInterval(function () {
+            tries++;
+            if (window.HydraRepositories || tries > 80) {
+              clearInterval(interval);
+              if (window.HydraRepositories) {
+                render();
+              } else {
+                var container = document.getElementById('repo-grid');
+                if (container) container.innerHTML = '<div class="repo-empty">数据加载失败，请刷新页面</div>';
+              }
+            }
+          }, 25);
+        } else {
+          render();
+        }
+      }
+
+      function render() {
+        renderProviderChips();
+        renderTagChips();
+        renderGrid();
+        bindEvents();
+      }
+
+      document.addEventListener('shell:mounted', boot);
+      document.addEventListener('shell:content-swapped', boot);
+      boot();
+    })();
+  </script>
+</body>
+</html>

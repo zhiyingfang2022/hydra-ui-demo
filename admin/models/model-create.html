@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>创建模型</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/assets/layout/shell.css">
+  <link rel="stylesheet" href="/assets/annotation/annotation.css">
+  <link rel="stylesheet" href="/assets/admin-models/admin-models.css?v=11">
+  <script defer src="/assets/layout/shell.js"
+          data-app="admin"
+          data-active="AdminModels"
+          data-page-title="创建模型"></script>
+  <script defer src="/assets/admin-models/data.js?v=10"></script>
+  <script defer src="/admin/models/admin-models.js?v=10"></script>
+  <script defer src="/assets/annotation/annotation.js"></script>
+</head>
+<body>
+  <!-- 顶栏全宽 + 灰底间距 + 中间白卡片装表单 + 底栏全宽 -->
+  <div id="page-content" class="model-form-page">
+    <div class="model-form-header" data-anno-id="models-form-title">
+      <a href="/admin/models/models.html" class="model-form-back" title="返回">
+        <i class="fa-solid fa-arrow-left"></i>
+      </a>
+      <h1 id="form-page-title" class="model-form-title">创建</h1>
+    </div>
+
+    <div class="model-form-body">
+      <div class="model-form-card" data-anno-id="models-form-card">
+        <div class="model-form-fields">
+
+          <div class="form-row" data-anno-id="models-field-id">
+            <div class="form-label">模型 ID <span class="req">*</span></div>
+            <div class="form-control">
+              <input id="f-model-id" type="text" placeholder="请输入" class="model-input">
+              <p class="form-helper">以小写字母和数字开头和结尾，支持小写字母、数字、- 和 .</p>
+              <p id="err-model-id" class="form-error hidden"></p>
+            </div>
+          </div>
+
+          <div class="form-row" data-anno-id="models-field-name">
+            <div class="form-label">模型名称 <span class="req">*</span></div>
+            <div class="form-control">
+              <input id="f-model-name" type="text" placeholder="请输入" class="model-input">
+              <p class="form-helper">建议填写英文</p>
+              <p id="err-model-name" class="form-error hidden"></p>
+            </div>
+          </div>
+
+          <div class="form-row" data-anno-id="models-field-provider">
+            <div class="form-label">提供商名称 <span class="req">*</span></div>
+            <div class="form-control">
+              <div class="provider-field-row">
+                <select id="f-provider" class="model-input provider-select">
+                  <option value="">请选择提供商</option>
+                </select>
+                <button type="button" id="btn-manage-providers" class="model-btn-secondary provider-manage-btn" data-anno-id="models-manage-providers">
+                  管理供应商
+                </button>
+              </div>
+              <p id="err-provider" class="form-error hidden"></p>
+            </div>
+          </div>
+
+          <div class="form-row" data-anno-id="models-field-avatar">
+            <div class="form-label">模型图标</div>
+            <div class="form-control">
+              <div class="flex items-center gap-5 mb-3 text-sm text-gray-700">
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="radio" name="avatar-mode" value="upload" checked class="accent-blue-600">
+                  本地上传
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="radio" name="avatar-mode" value="url" class="accent-blue-600">
+                  输入 URL
+                </label>
+              </div>
+              <div class="avatar-box">
+                <div id="avatar-upload-panel">
+                  <div id="avatar-preview" class="avatar-preview hidden">
+                    <img src="" alt="图标预览">
+                    <button type="button" id="btn-remove-avatar" class="remove-btn" title="移除">
+                      <i class="fa-solid fa-xmark"></i>
+                    </button>
+                  </div>
+                  <input id="f-avatar-file" type="file" accept=".svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg" class="hidden">
+                  <button type="button" id="btn-add-icon" class="model-btn-secondary">添加图标</button>
+                  <p class="form-helper">支持 SVG，PNG，JPG，JPEG 格式，文件小于 40 KB，建议尺寸 100 x 100 像素。</p>
+                </div>
+                <div id="avatar-url-panel" class="hidden">
+                  <input id="f-avatar-url" type="text" placeholder="示例：https://example.com/icon.png"
+                         class="model-input max-w-sm">
+                  <p class="form-helper">请输入以 https:// 开头的 URL 地址</p>
+                </div>
+                <p id="err-avatar" class="form-error hidden"></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row" data-anno-id="models-field-tags">
+            <div class="form-label">模型标签</div>
+            <div class="form-control">
+              <div id="feature-select-wrap" class="feature-select-wrap">
+                <button type="button" id="feature-trigger" class="feature-select-trigger">
+                  <span class="text-gray-400 text-sm">请选择模型标签</span>
+                </button>
+                <i class="fa-solid fa-chevron-down absolute right-3 top-3 text-gray-400 text-xs pointer-events-none"></i>
+                <div id="feature-dropdown" class="feature-select-dropdown"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row" data-anno-id="models-field-size">
+            <div class="form-label">模型参数量</div>
+            <div class="form-control">
+              <div class="model-input-addon model-input-addon--compact">
+                <input id="f-model-size" type="number" min="0" step="any" placeholder=""
+                       class="model-input model-input--addon">
+                <span class="model-input-addon__suffix" aria-hidden="true">B</span>
+              </div>
+              <p id="err-model-size" class="form-error hidden"></p>
+            </div>
+          </div>
+
+          <div class="form-row" data-anno-id="models-field-context">
+            <div class="form-label">上下文长度</div>
+            <div class="form-control">
+              <select id="f-context-length" class="model-input">
+                <option value="">请选择上下文长度</option>
+              </select>
+              <p class="form-helper">用于模型广场筛选展示的标准上下文区间</p>
+              <p id="err-context-length" class="form-error hidden"></p>
+            </div>
+          </div>
+
+          <div class="form-row" data-anno-id="models-field-desc">
+            <div class="form-label">模型说明</div>
+            <div class="form-control">
+              <div class="desc-grid">
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1.5">中文</label>
+                  <textarea id="f-desc-zh" rows="7" maxlength="900" class="model-textarea"></textarea>
+                  <div class="flex justify-between mt-1">
+                    <p id="err-desc-zh" class="form-error hidden"></p>
+                    <span id="f-desc-zh-count" class="text-xs text-gray-400 ml-auto">0/800</span>
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1.5">英文</label>
+                  <textarea id="f-desc-en" rows="7" maxlength="900" class="model-textarea"></textarea>
+                  <div class="flex justify-between mt-1">
+                    <p id="err-desc-en" class="form-error hidden"></p>
+                    <span id="f-desc-en-count" class="text-xs text-gray-400 ml-auto">0/800</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row" data-anno-id="models-field-online">
+            <div class="form-label">上线到模型广场</div>
+            <div class="form-control flex items-center gap-3 pt-1.5">
+              <label class="toggle-switch">
+                <input type="checkbox" id="f-online">
+                <span class="toggle-slider"></span>
+              </label>
+              <span id="online-label" class="text-sm text-gray-500">未启用</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <div class="model-form-footer" data-anno-id="models-form-footer">
+      <button type="button" id="btn-cancel" class="model-btn-secondary">取消</button>
+      <button type="button" id="btn-confirm" class="model-btn-primary">确定</button>
+    </div>
+
+    <!-- 管理提供商弹框 -->
+    <div id="provider-mgmt-overlay" class="provider-modal-overlay hidden" aria-hidden="true">
+    <div class="provider-modal" role="dialog" aria-modal="true" aria-labelledby="provider-modal-title">
+      <div id="provider-modal-stack" class="provider-modal-stack">
+        <!-- 列表 -->
+        <div class="provider-modal-panel provider-modal-panel--list">
+          <div class="provider-modal-header">
+            <h2 id="provider-modal-title" class="provider-modal-title">管理提供商</h2>
+            <button type="button" id="provider-modal-close" class="provider-modal-close" title="关闭">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+          <div class="provider-modal-toolbar">
+            <div class="provider-search-wrap">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input id="provider-search-input" type="text" placeholder="搜索" class="provider-search-input">
+            </div>
+            <div class="provider-toolbar-actions">
+              <button type="button" id="provider-refresh-btn" class="provider-icon-btn" title="刷新">
+                <i class="fa-solid fa-rotate-right"></i>
+              </button>
+              <button type="button" id="provider-add-btn" class="model-btn-primary provider-add-btn">
+                <i class="fa-solid fa-plus"></i> 新增提供商
+              </button>
+            </div>
+          </div>
+          <div class="provider-table-wrap">
+            <table class="provider-table">
+              <thead>
+                <tr>
+                  <th>提供商中文名称</th>
+                  <th>提供商英文名称</th>
+                  <th>创建时间</th>
+                  <th class="text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody id="provider-table-body"></tbody>
+            </table>
+          </div>
+          <div class="provider-modal-footer">
+            <button type="button" id="provider-list-cancel" class="model-btn-secondary">取消</button>
+            <button type="button" id="provider-list-confirm" class="model-btn-primary">确定</button>
+          </div>
+        </div>
+
+        <!-- 新增 / 编辑（全屏左滑覆盖列表） -->
+        <div class="provider-modal-panel provider-modal-panel--form">
+          <div class="provider-modal-header">
+            <button type="button" id="provider-form-back" class="provider-modal-back" title="返回">
+              <i class="fa-solid fa-arrow-left"></i>
+            </button>
+            <h2 id="provider-form-title" class="provider-modal-title">新增提供商</h2>
+          </div>
+          <div class="provider-form-body">
+            <div id="provider-edit-warning" class="provider-edit-warning hidden">
+              <i class="fa-solid fa-circle-info"></i>
+              <span>修改提供商名称后，该提供商下所有已上架模型的展示信息将同步更新。</span>
+            </div>
+            <div class="provider-form-row">
+              <label class="provider-form-label" for="provider-form-zh">提供商中文名称</label>
+              <input id="provider-form-zh" type="text" class="model-input" placeholder="请输入">
+              <p id="err-provider-zh" class="form-error hidden"></p>
+            </div>
+            <div class="provider-form-row">
+              <label class="provider-form-label" for="provider-form-en">提供商英文名称</label>
+              <input id="provider-form-en" type="text" class="model-input" placeholder="请输入">
+              <p id="err-provider-en" class="form-error hidden"></p>
+            </div>
+            <div class="provider-form-row" data-anno-id="provider-form-logo">
+              <label class="provider-form-label">供应商图标</label>
+              <div class="flex items-center gap-5 mb-3 text-sm text-gray-700">
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="radio" name="provider-logo-mode" value="upload" checked class="accent-blue-600">
+                  本地上传
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="radio" name="provider-logo-mode" value="url" class="accent-blue-600">
+                  输入 URL
+                </label>
+              </div>
+              <div class="avatar-box provider-logo-box">
+                <div id="provider-logo-upload-panel">
+                  <div id="provider-logo-preview" class="avatar-preview hidden">
+                    <img src="" alt="图标预览">
+                    <button type="button" id="btn-remove-provider-logo" class="remove-btn" title="移除">
+                      <i class="fa-solid fa-xmark"></i>
+                    </button>
+                  </div>
+                  <input id="provider-logo-file" type="file" accept=".svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg" class="hidden">
+                  <button type="button" id="btn-add-provider-logo" class="model-btn-secondary">添加图标</button>
+                  <p class="form-helper">支持 SVG，PNG，JPG，JPEG 格式，文件小于 40 KB，建议尺寸 100 x 100 像素。</p>
+                </div>
+                <div id="provider-logo-url-panel" class="hidden">
+                  <input id="provider-form-logo-url" type="text" placeholder="示例：https://example.com/logo.png"
+                         class="model-input max-w-sm">
+                  <p class="form-helper">请输入以 https:// 开头的 URL 地址</p>
+                </div>
+                <p id="err-provider-logo" class="form-error hidden"></p>
+              </div>
+            </div>
+          </div>
+          <div class="provider-modal-footer">
+            <button type="button" id="provider-form-cancel" class="model-btn-secondary">取消</button>
+            <button type="button" id="provider-form-confirm" class="model-btn-primary">确定</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      function kick() {
+        if (window.HydraAdminModelsUI && typeof window.HydraAdminModelsUI.boot === 'function') {
+          window.HydraAdminModelsUI.boot();
+        }
+      }
+      document.addEventListener('shell:mounted', kick);
+      document.addEventListener('shell:content-swapped', kick);
+      document.addEventListener('shell:app-switched', kick);
+      kick();
+    })();
+  </script>
+</body>
+</html>

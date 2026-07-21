@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>模型广场管理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/assets/layout/shell.css">
+  <link rel="stylesheet" href="/assets/annotation/annotation.css">
+  <link rel="stylesheet" href="/assets/admin-models/admin-models.css?v=7">
+  <script defer src="/assets/layout/shell.js"
+          data-app="admin"
+          data-active="AdminModels"
+          data-page-title="模型广场管理"></script>
+  <script defer src="/assets/admin-models/data.js?v=7"></script>
+  <script defer src="/admin/models/admin-models.js?v=7"></script>
+  <script defer src="/assets/annotation/annotation.js"></script>
+</head>
+<body>
+  <div id="page-content" class="p-6">
+    <div class="flex items-center gap-3 mb-4" data-anno-id="models-list-title">
+      <i class="fa-solid fa-cubes text-blue-600"></i>
+      <h1 class="text-xl font-bold text-gray-800">模型广场管理</h1>
+    </div>
+
+    <div class="bg-white rounded border border-gray-200 shadow-sm" data-anno-id="models-list-card">
+      <div class="p-4 flex justify-between items-center border-b border-gray-100 gap-3 flex-wrap">
+        <div class="relative w-72 min-w-[180px] flex-1 max-w-md">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-gray-400 text-sm"></i>
+          <input id="models-search" data-anno-id="models-search-input" type="text"
+                 placeholder="搜索"
+                 class="w-full bg-gray-50 border border-gray-200 rounded-full py-1.5 pl-9 pr-4 text-sm focus:outline-none focus:border-blue-500">
+        </div>
+        <div class="flex items-center gap-3">
+          <button type="button" id="models-refresh" class="w-8 h-8 rounded hover:bg-gray-100 text-gray-500" title="刷新">
+            <i class="fa-solid fa-rotate-right"></i>
+          </button>
+          <button type="button" id="models-batch-import" data-anno-id="models-batch-import"
+                  class="px-3 py-1.5 border border-gray-300 bg-white text-gray-700 rounded text-sm hover:bg-gray-50">
+            批量导入
+          </button>
+          <a href="/admin/models/model-create.html" data-anno-id="models-create-btn"
+             class="px-4 py-1.5 bg-blue-600 text-white rounded text-sm hover:bg-blue-700 transition-colors whitespace-nowrap">
+            创建
+          </a>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse min-w-[960px]">
+          <thead>
+            <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
+              <th class="py-3 px-4 font-normal whitespace-nowrap">
+                模型 ID
+                <i class="fa-solid fa-circle-question text-gray-300 text-xs ml-1" title="用来唯一标识一个模型的标识符"></i>
+              </th>
+              <th class="py-3 px-4 font-normal whitespace-nowrap">
+                模型名称
+                <i class="fa-solid fa-circle-question text-gray-300 text-xs ml-1" title="在导入或创建模型时为模型指定的名称"></i>
+              </th>
+              <th class="py-3 px-4 font-normal whitespace-nowrap">状态</th>
+              <th class="py-3 px-4 font-normal whitespace-nowrap">模型标签</th>
+              <th class="py-3 px-4 font-normal whitespace-nowrap">提供商名称</th>
+              <th class="py-3 px-4 font-normal whitespace-nowrap">模型描述</th>
+              <th class="py-3 px-4 font-normal whitespace-nowrap">
+                <button type="button" id="models-sort-created" class="inline-flex items-center hover:text-gray-700">
+                  创建时间
+                  <i class="fa-solid fa-sort-down ml-1 text-gray-400"></i>
+                </button>
+              </th>
+              <th class="py-3 px-4 font-normal w-12"></th>
+            </tr>
+          </thead>
+          <tbody id="models-table-body" class="text-sm text-gray-700" data-anno-id="models-table">
+            <!-- JS 渲染 -->
+          </tbody>
+        </table>
+      </div>
+      <div id="models-pagination" class="pagination-bar" data-anno-id="models-pagination"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      function kick() {
+        if (window.HydraAdminModelsUI && typeof window.HydraAdminModelsUI.boot === 'function') {
+          window.HydraAdminModelsUI.boot();
+        }
+      }
+      document.addEventListener('shell:mounted', kick);
+      document.addEventListener('shell:content-swapped', kick);
+      document.addEventListener('shell:app-switched', kick);
+      kick();
+    })();
+  </script>
+</body>
+</html>

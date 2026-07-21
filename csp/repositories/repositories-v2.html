@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>模型广场v2</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/assets/layout/shell.css">
+  <link rel="stylesheet" href="/assets/annotation/annotation.css">
+  <link rel="stylesheet" href="/assets/repositories/repositories-v2.css">
+  <script defer src="/assets/layout/shell.js"
+          data-app="csp"
+          data-active="CspRepositoriesV2"
+          data-page-title="模型广场v2"></script>
+  <script defer src="/assets/repositories/data-v2.js"></script>
+  <script defer src="/assets/annotation/annotation.js"></script>
+</head>
+<body>
+  <div id="page-content" class="p-6">
+    <div class="flex items-center justify-between mb-2" data-anno-id="v2-page-header">
+      <h1 class="text-2xl font-bold text-gray-900">模型广场</h1>
+      <div class="v2-view-tabs" style="border-bottom:none; margin-bottom:0;">
+        <span class="v2-view-tab active" data-view="curated"><i class="fa-regular fa-circle-check"></i> 精选模型</span>
+        <span class="v2-view-tab" data-view="all"><i class="fa-solid fa-gear"></i> 全部模型</span>
+      </div>
+    </div>
+
+    <!-- 精选模型 -->
+    <div id="view-curated" data-anno-id="v2-curated-view">
+      <div class="v2-featured-section" id="featured-section" data-anno-id="v2-featured-section"></div>
+      <div id="category-sections" data-anno-id="v2-category-sections"></div>
+    </div>
+
+    <!-- 全部模型 -->
+    <div id="view-all" style="display:none;" data-anno-id="v2-all-view">
+      <div class="v2-all-layout" id="all-layout">
+        <div class="v2-filter-sidebar" id="filter-sidebar" data-anno-id="v2-filter-sidebar">
+          <div class="v2-filter-header">
+            <div class="v2-filter-title">筛选</div>
+            <button type="button" class="v2-filter-toggle" id="filter-toggle" title="收起筛选" onclick="window.__toggleFilter()">
+              <i class="fa-solid fa-angles-left"></i>
+            </button>
+          </div>
+
+          <div class="v2-filter-body" id="filter-body">
+            <div class="v2-filter-group">
+              <div class="v2-filter-group-label">模型类型</div>
+              <div class="v2-filter-chips" id="filter-model-type"></div>
+            </div>
+            <div class="v2-filter-group">
+              <div class="v2-filter-group-label">提供商</div>
+              <div class="v2-filter-chips" id="filter-provider"></div>
+            </div>
+            <div class="v2-filter-group">
+              <div class="v2-filter-group-label">上下文长度</div>
+              <div class="v2-filter-chips" id="filter-context-length"></div>
+            </div>
+            <div class="v2-filter-group">
+              <div class="v2-filter-group-label">支持功能</div>
+              <div class="v2-filter-chips" id="filter-features"></div>
+            </div>
+            <div class="v2-filter-group v2-filter-group--collapsible" id="cap-group">
+              <button type="button" class="v2-filter-group-toggle" id="cap-toggle">
+                <span>高级能力</span>
+                <i class="fa-solid fa-chevron-down"></i>
+              </button>
+              <div class="v2-filter-chips v2-filter-chips--collapsed" id="filter-capabilities"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="v2-all-main">
+          <div class="v2-all-main-header">
+            <div class="v2-all-main-left">
+              <div class="v2-all-main-title">模型 <span id="all-model-count"></span></div>
+              <select id="all-sort-select" class="v2-sort-select" data-anno-id="v2-sort">
+                <option value="default">默认排序</option>
+                <option value="updatedAt">更新时间</option>
+                <option value="name">模型名称</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="v2-all-search">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input id="all-search-input" type="text" placeholder="输入模型名称搜索">
+              </div>
+              <button type="button" class="v2-compare-btn" onclick="window.__v2Toast('热门模型对比（mock）')">热门模型对比</button>
+            </div>
+          </div>
+
+          <div class="v2-active-filters" id="active-filters" style="display:none;" data-anno-id="v2-active-filters"></div>
+          <div class="v2-all-grid" id="all-model-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var currentView = 'curated';
+      var sortBy = 'default';
+      var eventsBound = false;
+      var filters = {
+        modelTypes: [],
+        providers: [],
+        contextLengths: [],
+        features: [],
+        capabilities: [],
+        keyword: ''
+      };
+
+      var FILTER_META = {
+        modelTypes: { label: '模型类型', listKey: 'MODEL_TYPES' },
+        providers: { label: '提供商', listKey: 'providers' },
+        contextLengths: { label: '上下文长度', listKey: 'CONTEXT_LENGTHS' },
+        features: { label: '支持功能', listKey: 'FEATURES' },
+        capabilities: { label: '高级能力', listKey: 'CAPABILITIES' }
+      };
+
+      function escapeHtml(str) {
+        var d = document.createElement('div');
+        d.textContent = str == null ? '' : String(str);
+        return d.innerHTML;
+      }
+
+      function logoHtml(m, cls) {
+        var letter = (m.series || m.name || '?').charAt(0).toUpperCase();
+        return '<div class="' + cls + '-wrap">' +
+          '<img class="' + cls + '" src="' + escapeHtml(m.logo || '') + '" alt="" ' +
+          'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' +
+          '<span class="v2-logo-fallback" style="display:none">' + escapeHtml(letter) + '</span>' +
+          '</div>';
+      }
+
+      function badgeHtml(m) {
+        var M = window.HydraRepositoriesV2;
+        var badge = M.getDisplayBadge(m);
+        if (badge === 'hot') return '<span class="v2-badge v2-badge--hot">热门</span>';
+        if (badge === 'deprecated') return '<span class="v2-badge v2-badge--deprecated">即将下线</span>';
+        return '';
+      }
+
+      function actionButtons(m) {
+        var actions = [
+          { id: 'api', label: 'API 调用', enabled: true },
+          { id: 'deploy', label: '部署', enabled: (m.features || []).indexOf('deploy') >= 0 },
+          { id: 'experience', label: '体验', enabled: (m.features || []).indexOf('experience') >= 0, primary: true }
+        ];
+        return actions.filter(function (action) {
+          return action.enabled;
+        }).map(function (action) {
+          var cls = 'v2-card-btn' + (action.primary ? ' v2-card-btn--primary' : '');
+          return '<button type="button" class="' + cls + '" onclick="event.stopPropagation();window.__v2Toast(\'' +
+            escapeHtml(action.label) + '（mock）— ' + escapeHtml(m.id) + '\')">' +
+            escapeHtml(action.label) + '</button>';
+        }).join('');
+      }
+
+      window.__v2Toast = function (msg) {
+        var el = document.getElementById('hydra-toast');
+        if (!el) {
+          el = document.createElement('div');
+          el.id = 'hydra-toast';
+          el.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-gray-800 text-white text-sm rounded shadow-lg opacity-0 transition-opacity pointer-events-none';
+          document.body.appendChild(el);
+        }
+        el.textContent = msg;
+        requestAnimationFrame(function () { el.style.opacity = '1'; });
+        clearTimeout(el.__t);
+        el.__t = setTimeout(function () { el.style.opacity = '0'; }, 2200);
+      };
+
+      window.__toggleFilter = function () {
+        var layout = document.getElementById('all-layout');
+        var sidebar = document.getElementById('filter-sidebar');
+        var btn = document.getElementById('filter-toggle');
+        if (!layout || !sidebar) return;
+        var icon = btn && btn.querySelector('i');
+        if (layout.classList.contains('v2-all-layout--collapsed')) {
+          layout.classList.remove('v2-all-layout--collapsed');
+          sidebar.classList.remove('v2-filter-sidebar--collapsed');
+          if (icon) icon.className = 'fa-solid fa-angles-left';
+          if (btn) btn.title = '收起筛选';
+        } else {
+          layout.classList.add('v2-all-layout--collapsed');
+          sidebar.classList.add('v2-filter-sidebar--collapsed');
+          if (icon) icon.className = 'fa-solid fa-angles-right';
+          if (btn) btn.title = '展开筛选';
+        }
+      };
+
+      function switchView(view) {
+        currentView = view;
+        document.querySelectorAll('.v2-view-tab').forEach(function (t) {
+          t.classList.toggle('active', t.dataset.view === view);
+        });
+        document.getElementById('view-curated').style.display = view === 'curated' ? '' : 'none';
+        document.getElementById('view-all').style.display = view === 'all' ? '' : 'none';
+        if (view === 'all') renderAllView();
+      }
+
+      function renderFeaturedSection() {
+        var M = window.HydraRepositoriesV2;
+        var container = document.getElementById('featured-section');
+        if (!container || !M) return;
+
+        var featured = M.getFeaturedModels();
+        if (!featured.length) {
+          container.style.display = 'none';
+          return;
+        }
+        container.style.display = '';
+
+        var cardsHtml = featured.map(function (m) {
+          return '<div class="v2-featured-card">' +
+            logoHtml(m, 'v2-featured-card-logo') +
+            '<div class="v2-featured-card-name-row">' +
+              '<div class="v2-featured-card-name">' + escapeHtml(m.name) + '</div>' +
+              badgeHtml(m) +
+            '</div>' +
+            '<div class="v2-featured-card-desc">' + escapeHtml(m.featuredReason || m.shortDesc || m.description) + '</div>' +
+            '<div class="v2-featured-card-actions">' + actionButtons(m) + '</div>' +
+          '</div>';
+        }).join('');
+
+        container.innerHTML =
+          '<div class="v2-featured-header">' +
+            '<h3>首推模型</h3>' +
+            '<button type="button" class="v2-compare-btn" onclick="window.__v2Toast(\'热门模型对比（mock）\')">热门模型对比</button>' +
+          '</div>' +
+          '<div class="v2-featured-cards">' + cardsHtml + '</div>';
+      }
+
+      function renderCategorySections() {
+        var M = window.HydraRepositoriesV2;
+        var container = document.getElementById('category-sections');
+        if (!container || !M) return;
+
+        var categories = [
+          { id: 'text', title: '文本生成' },
+          { id: 'image-gen', title: '图片生成' },
+          { id: 'image-understanding', title: '图像理解' }
+        ];
+
+        var html = '';
+        categories.forEach(function (cat) {
+          var models = M.getModelsByCategory(cat.id);
+          if (!models.length) return;
+          html += '<div class="v2-category-title">' + escapeHtml(cat.title) + '</div>';
+          html += '<div class="v2-category-grid">';
+          models.forEach(function (m) {
+            html += '<div class="v2-category-card" onclick="window.__v2Toast(\'详情（mock）— ' + escapeHtml(m.id) + '\')">' +
+              logoHtml(m, 'v2-category-card-logo') +
+              '<div class="v2-category-card-info">' +
+                '<div class="v2-category-card-name">' + escapeHtml(m.name) +
+                  (M.getDisplayBadge(m) === 'deprecated' ? ' <span class="v2-inline-badge">即将下线</span>' : '') +
+                '</div>' +
+                '<div class="v2-category-card-desc">' + escapeHtml(m.shortDesc) + '</div>' +
+              '</div>' +
+            '</div>';
+          });
+          html += '</div>';
+        });
+        container.innerHTML = html || '<div class="v2-empty">暂无模型</div>';
+      }
+
+      function toggleArrayValue(arr, value) {
+        var idx = arr.indexOf(value);
+        if (idx >= 0) arr.splice(idx, 1);
+        else arr.push(value);
+      }
+
+      function getOptionName(group, id) {
+        var M = window.HydraRepositoriesV2;
+        if (group === 'providers') {
+          var p = M.getProviders().find(function (x) { return x.id === id; });
+          return p ? p.name : id;
+        }
+        var list = M[FILTER_META[group].listKey] || [];
+        var item = list.find(function (x) { return x.id === id; });
+        return item ? item.name : id;
+      }
+
+      function renderFilterChips(containerId, items, selectedIds, filterKey, counts) {
+        var container = document.getElementById(containerId);
+        if (!container) return;
+        container.innerHTML = items.filter(function (item) {
+          return filterKey !== 'modelTypes' || selectedIds.indexOf(item.id) >= 0 || (counts[item.id] || 0) > 0;
+        }).map(function (item) {
+          var active = selectedIds.indexOf(item.id) >= 0;
+          var count = counts[item.id] || 0;
+          var disabled = !active && count === 0;
+          var cls = 'v2-filter-chip' + (active ? ' active' : '') + (disabled ? ' disabled' : '');
+          return '<span class="' + cls + '" data-filter-key="' + filterKey + '" data-filter-value="' +
+            escapeHtml(item.id) + '"' + (disabled ? ' aria-disabled="true"' : '') + '>' +
+            escapeHtml(item.name) + '</span>';
+        }).join('');
+      }
+
+      function renderAllFilters() {
+        var M = window.HydraRepositoriesV2;
+        if (!M) return;
+        var counts = M.getFilterCounts(filters);
+        renderFilterChips('filter-model-type', M.MODEL_TYPES, filters.modelTypes, 'modelTypes', counts.modelTypes);
+        renderFilterChips('filter-provider', M.getProviders(), filters.providers, 'providers', counts.providers);
+        renderFilterChips('filter-context-length', M.CONTEXT_LENGTHS, filters.contextLengths, 'contextLengths', counts.contextLengths);
+        renderFilterChips('filter-features', M.FEATURES, filters.features, 'features', counts.features);
+        renderFilterChips('filter-capabilities', M.CAPABILITIES, filters.capabilities, 'capabilities', counts.capabilities);
+        renderActiveFilters();
+      }
+
+      function renderActiveFilters() {
+        var bar = document.getElementById('active-filters');
+        if (!bar) return;
+        var chips = [];
+        Object.keys(FILTER_META).forEach(function (group) {
+          (filters[group] || []).forEach(function (id) {
+            chips.push({
+              group: group,
+              id: id,
+              text: FILTER_META[group].label + '：' + getOptionName(group, id)
+            });
+          });
+        });
+        if (!chips.length) {
+          bar.style.display = 'none';
+          bar.innerHTML = '';
+          return;
+        }
+        bar.style.display = '';
+        bar.innerHTML = chips.map(function (c) {
+          return '<span class="v2-active-chip" data-clear-group="' + c.group + '" data-clear-value="' +
+            escapeHtml(c.id) + '">' + escapeHtml(c.text) +
+            ' <i class="fa-solid fa-xmark"></i></span>';
+        }).join('') +
+          '<button type="button" class="v2-clear-filters" id="clear-filters">清空</button>';
+      }
+
+      function renderAllGrid() {
+        var M = window.HydraRepositoriesV2;
+        var grid = document.getElementById('all-model-grid');
+        var countEl = document.getElementById('all-model-count');
+        if (!grid || !M) return;
+
+        var models = M.sortModels(M.filterModels(filters), sortBy);
+        if (countEl) countEl.textContent = '(' + models.length + ')';
+
+        if (!models.length) {
+          grid.innerHTML =
+            '<div class="v2-empty">' +
+              '<div>未找到符合条件的模型</div>' +
+              '<button type="button" class="v2-empty-clear" id="empty-clear-filters">清空筛选</button>' +
+            '</div>';
+          return;
+        }
+
+        grid.innerHTML = models.map(function (m) {
+          var capabilityTags = (m.capabilities || []).map(function (id) {
+            return '<span class="v2-all-card-tag v2-all-card-tag--capability">' +
+              escapeHtml(M.CAP_LABELS[id] || id) + '</span>';
+          }).join('');
+          var typeTag = '<span class="v2-all-card-tag">' + escapeHtml(M.TYPE_LABELS[m.modelType] || m.modelType) + '</span>';
+          var contextTag = '<span class="v2-all-card-tag v2-all-card-tag--infra">' +
+            escapeHtml(M.CONTEXT_LABELS[m.contextLength] || m.contextLength) + '</span>';
+
+          return '<div class="v2-all-card" onclick="window.__v2Toast(\'详情（mock）— ' + escapeHtml(m.id) + '\')">' +
+            badgeHtml(m) +
+            '<div class="v2-all-card-header">' +
+              logoHtml(m, 'v2-all-card-logo') +
+              '<div class="v2-all-card-name">' + escapeHtml(m.name) + '</div>' +
+            '</div>' +
+            '<div class="v2-all-card-tags">' + typeTag + capabilityTags + contextTag + '</div>' +
+            '<div class="v2-all-card-desc">' + escapeHtml(m.description) + '</div>' +
+            '<div class="v2-all-card-footer">' +
+              '<span><i class="fa-regular fa-circle-user"></i>' + escapeHtml(m.provider) + '</span>' +
+              '<span><i class="fa-regular fa-clock"></i>' + escapeHtml(M.formatUpdatedAt(m.updatedAt)) + '</span>' +
+            '</div>' +
+            '<div class="v2-all-card-actions">' + actionButtons(m) + '</div>' +
+          '</div>';
+        }).join('');
+      }
+
+      function clearAllFilters() {
+        filters.modelTypes = [];
+        filters.providers = [];
+        filters.contextLengths = [];
+        filters.features = [];
+        filters.capabilities = [];
+        renderAllFilters();
+        renderAllGrid();
+      }
+
+      function renderAllView() {
+        renderAllFilters();
+        renderAllGrid();
+      }
+
+      function renderCuratedView() {
+        renderFeaturedSection();
+        renderCategorySections();
+      }
+
+      function bindEvents() {
+        if (eventsBound) return;
+        eventsBound = true;
+
+        document.addEventListener('click', function (e) {
+          var viewTab = e.target.closest('.v2-view-tab');
+          if (viewTab && viewTab.dataset.view) {
+            switchView(viewTab.dataset.view);
+            return;
+          }
+
+          var filterChip = e.target.closest('.v2-filter-chip');
+          if (filterChip) {
+            if (filterChip.classList.contains('disabled')) return;
+            var key = filterChip.dataset.filterKey;
+            var value = filterChip.dataset.filterValue;
+            if (filters[key]) toggleArrayValue(filters[key], value);
+            renderAllFilters();
+            renderAllGrid();
+            return;
+          }
+
+          var activeChip = e.target.closest('.v2-active-chip');
+          if (activeChip) {
+            var g = activeChip.dataset.clearGroup;
+            var v = activeChip.dataset.clearValue;
+            if (filters[g]) {
+              filters[g] = filters[g].filter(function (x) { return x !== v; });
+            }
+            renderAllFilters();
+            renderAllGrid();
+            return;
+          }
+
+          if (e.target.closest('#clear-filters') || e.target.closest('#empty-clear-filters')) {
+            clearAllFilters();
+            return;
+          }
+
+          if (e.target.closest('#cap-toggle')) {
+            var chips = document.getElementById('filter-capabilities');
+            var icon = document.querySelector('#cap-toggle i');
+            if (chips) chips.classList.toggle('v2-filter-chips--collapsed');
+            if (icon) icon.classList.toggle('is-open');
+            return;
+          }
+        });
+
+        var searchInput = document.getElementById('all-search-input');
+        if (searchInput) {
+          var timer = null;
+          searchInput.addEventListener('input', function () {
+            clearTimeout(timer);
+            timer = setTimeout(function () {
+              filters.keyword = searchInput.value.trim();
+              renderAllFilters();
+              renderAllGrid();
+            }, 200);
+          });
+        }
+
+        var sortSelect = document.getElementById('all-sort-select');
+        if (sortSelect) {
+          sortSelect.addEventListener('change', function () {
+            sortBy = sortSelect.value;
+            renderAllGrid();
+          });
+        }
+      }
+
+      function boot() {
+        if (!window.HydraRepositoriesV2) {
+          var tries = 0;
+          var interval = setInterval(function () {
+            tries++;
+            if (window.HydraRepositoriesV2 || tries > 80) {
+              clearInterval(interval);
+              if (window.HydraRepositoriesV2) render();
+            }
+          }, 25);
+        } else {
+          render();
+        }
+      }
+
+      function render() {
+        renderCuratedView();
+        renderAllView();
+        bindEvents();
+      }
+
+      document.addEventListener('shell:mounted', boot);
+      document.addEventListener('shell:content-swapped', boot);
+      boot();
+    })();
+  </script>
+</body>
+</html>

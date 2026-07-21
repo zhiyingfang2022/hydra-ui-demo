@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智能路由</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/assets/layout/shell.css">
+  <link rel="stylesheet" href="/assets/annotation/annotation.css">
+  <link rel="stylesheet" href="/admin/security/security.css">
+  <link rel="stylesheet" href="/assets/ai-gateway/ai-gateway.css">
+  <script defer src="/assets/layout/shell.js?v=6"
+          data-app="admin"
+          data-active="AdminAIGatewayPoolsV1"
+          data-page-title="智能路由"></script>
+  <script defer src="/admin/ai-gateway/v1/data.js?v=2"></script>
+  <script defer src="/assets/annotation/annotation.js"></script>
+</head>
+<body>
+  <div id="page-content" class="p-6">
+    <div class="flex items-center justify-between mb-4">
+      <div data-anno-id="route-list-title">
+        <h1 class="text-xl font-bold text-gray-800">智能路由 <span class="text-xs font-normal text-blue-600 bg-blue-50 border border-blue-100 rounded px-2 py-0.5 align-middle">v1</span></h1>
+        <p class="text-sm text-gray-500 mt-1">每个集群独立维护一条 <code class="bg-gray-100 px-1 rounded">model=auto</code> 路由：基础策略走轻量规则，高级策略走 Signal / Decision 语义选模。</p>
+      </div>
+      <a href="/admin/ai-gateway/v1/pool-create.html" data-anno-id="route-create-btn"
+         class="px-4 py-1.5 bg-blue-600 text-white rounded text-sm hover:bg-blue-700 transition-colors whitespace-nowrap">
+        <i class="fa-solid fa-plus mr-1"></i>新建集群路由
+      </a>
+    </div>
+
+    <div class="bg-white rounded border border-gray-200 shadow-sm">
+      <div class="p-4 flex items-center justify-between border-b border-gray-100">
+        <div class="flex items-center gap-3 flex-wrap flex-1 min-w-0">
+          <div class="relative w-72 min-w-[200px]">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-gray-400 text-sm"></i>
+            <input id="route-search" type="text" placeholder="输入集群名或状态搜索"
+                   class="w-full bg-gray-50 border border-gray-200 rounded-full py-1.5 pl-9 pr-4 text-sm focus:outline-none focus:border-blue-500">
+          </div>
+        </div>
+        <i class="fa-solid fa-rotate-right text-gray-500 cursor-pointer hover:text-blue-600"
+           onclick="window.renderRouteListV1 && window.renderRouteListV1()" title="刷新"></i>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
+              <th class="py-3 px-4 font-normal">集群</th>
+              <th class="py-3 px-4 font-normal">策略模式</th>
+              <th class="py-3 px-4 font-normal">策略摘要</th>
+              <th class="py-3 px-4 font-normal">状态</th>
+              <th class="py-3 px-4 font-normal">更新时间</th>
+              <th class="py-3 px-4 font-normal text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="route-table-body" class="text-sm text-gray-700"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const PAGE_PATH = '/admin/ai-gateway/v1/pools.html';
+
+      function normalizePath(path) {
+        return String(path || '')
+          .split('?')[0]
+          .split('#')[0]
+          .replace(/\/$/, '')
+          .replace(/\.html$/, '');
+      }
+
+      function isActivePage(pathname) {
+        const current = normalizePath(pathname || window.location.pathname);
+        const target = normalizePath(PAGE_PATH);
+        return current === target || current.endsWith('/v1/pools');
+      }
+
+      function toast(msg) {
+        let el = document.getElementById('hydra-toast');
+        if (!el) {
+          el = document.createElement('div');
+          el.id = 'hydra-toast';
+          el.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-gray-800 text-white text-sm rounded shadow-lg opacity-0 transition-opacity pointer-events-none';
+          document.body.appendChild(el);
+        }
+        el.textContent = msg;
+        requestAnimationFrame(() => { el.style.opacity = '1'; });
+        clearTimeout(el.__t);
+        el.__t = setTimeout(() => { el.style.opacity = '0'; }, 2200);
+      }
+
+      function signalChips(M, route) {
+        if ((route.strategyMode || 'advanced') === 'basic') {
+          const policy = route.basicPolicy || {};
+          const timeRules = (policy.timeRules || policy.rules || []).length;
+          const lengthRules = (policy.lengthRules || []).length;
+          const custom = (policy.customRules || []).length;
+          const chips = [
+            `<span class="chip"><i class="fa-solid fa-clock text-[10px]"></i>时间段 ${timeRules}</span>`,
+            `<span class="chip"><i class="fa-solid fa-ruler-horizontal text-[10px]"></i>长度区间 ${lengthRules}</span>`,
+          ];
+          if (custom) chips.push(`<span class="chip"><i class="fa-solid fa-code text-[10px]"></i>自定义 ${custom}</span>`);
+          return chips.join(' ');
+        }
+        const counts = M.signalCounts(route);
+        return Object.keys(M.SIGNAL_META).map(type => {
+          const meta = M.SIGNAL_META[type];
+          return `<span class="chip"><i class="${meta.icon} text-[10px]"></i>${meta.title} ${counts[type] || 0}</span>`;
+        }).join(' ');
+      }
+
+      function routeEnabled(route) {
+        return route.status === 'enabled';
+      }
+
+      function routeStatusMeta(M, route) {
+        if (typeof M.routeStatusMeta === 'function') return M.routeStatusMeta(route);
+        return (M.STATUS_BADGE && M.STATUS_BADGE[route?.status]) || M.STATUS_BADGE?.unknown || { cls: 'bg-gray-100 text-gray-500', label: '未知' };
+      }
+
+      function routeStatusDiagnosable(M, status) {
+        if (typeof M.routeStatusDiagnosable === 'function') return M.routeStatusDiagnosable(status);
+        return ['unknown', 'not_ready', 'error'].includes(status);
+      }
+
+      function routeStatusCell(M, route) {
+        const statusInfo = routeStatusMeta(M, route);
+        const showDiag = routeStatusDiagnosable(M, route.status) && route.statusMessage;
+        const infoIcon = showDiag ? `
+          <span class="plugin-help-anchor inline-flex flex-shrink-0" tabindex="0">
+            <i class="fa-solid fa-circle-info text-[13px] text-gray-400 hover:text-blue-500 cursor-help"></i>
+            <span class="plugin-help-popover route-status-help" role="tooltip">${M.escapeHtml(route.statusMessage)}</span>
+          </span>
+        ` : '';
+        return `
+          <div class="flex items-center gap-1.5">
+            <span class="badge-phase ${statusInfo.cls}">${M.escapeHtml(statusInfo.label)}</span>
+            ${infoIcon}
+          </div>
+        `;
+      }
+
+      function routeToggleAction(M, route) {
+        if (route.status === 'enabled') {
+          return `<button type="button" data-route-toggle="${M.escapeHtml(route.id)}" data-next-status="disabled"
+                        class="text-blue-600 hover:text-red-600 hover:underline text-sm">禁用</button>`;
+        }
+        if (route.status === 'disabled') {
+          return `<button type="button" data-route-toggle="${M.escapeHtml(route.id)}" data-next-status="enabled"
+                        class="text-blue-600 hover:text-green-600 hover:underline text-sm">启用</button>`;
+        }
+        if (routeStatusDiagnosable(M, route.status)) {
+          return `<button type="button" disabled
+                        class="text-gray-300 cursor-not-allowed text-sm" title="当前状态不可操作">禁用</button>`;
+        }
+        return '';
+      }
+
+      function renderRouteList() {
+        const M = window.HydraAIGatewayV1;
+        const tbody = document.getElementById('route-table-body');
+        if (!tbody) return;
+        if (!M || !Array.isArray(M.ROUTES)) {
+          tbody.innerHTML = '<tr><td colspan="6" class="py-10 px-4 text-center text-gray-400 text-sm">数据加载中…</td></tr>';
+          return;
+        }
+
+        const search = document.getElementById('route-search');
+        const q = (search?.value || '').trim().toLowerCase();
+
+        const list = M.ROUTES.filter(r => {
+          if (!q) return true;
+          return r.clusterName.toLowerCase().includes(q)
+            || statusLabel(r.status).includes(q)
+            || String(r.statusMessage || '').toLowerCase().includes(q)
+            || String(r.externalModel || '').toLowerCase().includes(q);
+        });
+
+        if (!list.length) {
+          tbody.innerHTML = `<tr><td colspan="6" class="py-10 px-4 text-center text-gray-400 text-sm">${q ? '无匹配结果' : '暂无数据'}</td></tr>`;
+          return;
+        }
+
+        try {
+          tbody.innerHTML = list.map(route => {
+            const modeMeta = M.strategyModeMeta(route.strategyMode || 'advanced');
+            const strategySummary = (route.strategyMode || 'advanced') === 'basic'
+              ? (typeof M.basicPolicySummary === 'function' ? M.basicPolicySummary(route) : '基础策略')
+              : `${(route.decisions || []).length} 条 Decision`;
+            const detailHref = `/admin/ai-gateway/v1/pool-detail.html?id=${encodeURIComponent(route.id)}`;
+            const editHref = `/admin/ai-gateway/v1/pool-create.html?id=${encodeURIComponent(route.id)}`;
+            const toggleAction = routeToggleAction(M, route);
+            return `
+              <tr class="border-b border-gray-100 hover:bg-gray-50">
+                <td class="py-4 px-4">
+                  <a href="${detailHref}" class="text-blue-600 hover:underline font-medium">${M.escapeHtml(route.clusterName)}</a>
+                </td>
+                <td class="py-4 px-4"><span class="badge-phase border ${modeMeta.cls}">${modeMeta.label}</span></td>
+                <td class="py-4 px-4">
+                  <div class="text-gray-600">${M.escapeHtml(strategySummary)}</div>
+                  <div class="mt-1 space-x-1">${signalChips(M, route)}</div>
+                </td>
+                <td class="py-4 px-4">${routeStatusCell(M, route)}</td>
+                <td class="py-4 px-4 text-gray-500 whitespace-nowrap">${M.escapeHtml(route.updatedAt)}</td>
+                <td class="py-4 px-4 text-right space-x-3 whitespace-nowrap">
+                  <a href="${editHref}" class="text-blue-600 hover:underline text-sm">编辑</a>
+                  ${toggleAction}
+                </td>
+              </tr>
+            `;
+          }).join('');
+        } catch (err) {
+          console.error('[pools-v1] renderRouteList failed', err);
+          tbody.innerHTML = '<tr><td colspan="6" class="py-10 px-4 text-center text-red-500 text-sm">列表渲染失败，请强制刷新页面（Cmd+Shift+R）</td></tr>';
+        }
+      }
+
+      function toggleRouteStatus(routeId, nextStatus) {
+        const M = window.HydraAIGatewayV1;
+        if (!M) return;
+        const route = M.ROUTES.find(r => r.id === routeId);
+        if (!route) return;
+        route.status = nextStatus;
+        if (nextStatus === 'enabled') delete route.statusMessage;
+        route.updatedAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
+        toast(nextStatus === 'enabled' ? '已启用（mock）' : '已禁用（mock）');
+        renderRouteList();
+      }
+
+      function statusLabel(status) {
+        return (window.HydraAIGatewayV1?.STATUS_BADGE?.[status]?.label || status || '').toLowerCase();
+      }
+
+      function bind() {
+        const search = document.getElementById('route-search');
+        if (search) search.value = '';
+        if (search && !search.dataset.boundV1) {
+          search.addEventListener('input', renderRouteList);
+          search.dataset.boundV1 = '1';
+        }
+
+        const tbody = document.getElementById('route-table-body');
+        if (tbody && !tbody.dataset.boundV1) {
+          tbody.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-route-toggle]');
+            if (!btn) return;
+            e.preventDefault();
+            toggleRouteStatus(btn.dataset.routeToggle, btn.dataset.nextStatus);
+          });
+          tbody.dataset.boundV1 = '1';
+        }
+      }
+
+      window.renderRouteListV1 = renderRouteList;
+
+      let bootTimer = null;
+
+      function scheduleBoot(evt) {
+        const path = (evt && evt.detail && evt.detail.href) || window.location.pathname;
+        if (!isActivePage(path)) return;
+
+        if (bootTimer) {
+          clearInterval(bootTimer);
+          bootTimer = null;
+        }
+
+        if (window.HydraAIGatewayV1) {
+          bind();
+          renderRouteList();
+          return;
+        }
+
+        let tries = 0;
+        bootTimer = setInterval(() => {
+          tries += 1;
+          if (window.HydraAIGatewayV1) {
+            clearInterval(bootTimer);
+            bootTimer = null;
+            bind();
+            renderRouteList();
+            return;
+          }
+          if (tries > 80) {
+            clearInterval(bootTimer);
+            bootTimer = null;
+            const tbody = document.getElementById('route-table-body');
+            if (tbody) {
+              tbody.innerHTML = '<tr><td colspan="7" class="py-10 px-4 text-center text-gray-400 text-sm">数据加载失败，请刷新页面</td></tr>';
+            }
+          }
+        }, 25);
+      }
+
+      document.addEventListener('shell:mounted', scheduleBoot);
+      document.addEventListener('shell:content-swapped', scheduleBoot);
+      scheduleBoot();
+    })();
+  </script>
+</body>
+</html>

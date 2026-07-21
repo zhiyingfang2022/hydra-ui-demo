@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>创建智能路由</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/assets/layout/shell.css">
+  <link rel="stylesheet" href="/assets/annotation/annotation.css">
+  <link rel="stylesheet" href="/admin/security/security.css">
+  <link rel="stylesheet" href="/assets/ai-gateway/ai-gateway.css?v=signal-help">
+  <script defer src="/assets/layout/shell.js?v=6"
+          data-app="admin"
+          data-active="AdminAIGatewayPoolsV1"
+          data-page-title="创建智能路由"></script>
+  <script defer src="/admin/ai-gateway/v1/data.js?v=2"></script>
+  <script defer src="/assets/annotation/annotation.js"></script>
+</head>
+<body>
+  <div id="page-content" class="p-6 form-page">
+    <!-- 面包屑 -->
+    <div class="flex items-center gap-2 text-sm text-gray-500 mb-5">
+      <a href="/admin/ai-gateway/v1/pools.html" class="hover:text-blue-600">智能路由</a>
+      <i class="fa-solid fa-chevron-right text-xs"></i>
+      <span id="form-title" class="text-gray-800 font-medium">创建智能路由</span>
+      <span class="text-xs text-blue-600 bg-blue-50 border border-blue-100 rounded px-2 py-0.5">v1</span>
+    </div>
+
+    <div class="max-w-4xl w-full flex-1 flex flex-col">
+
+      <div class="form-page-body">
+
+      <!-- 步骤指示器 -->
+      <div class="bg-white rounded border border-gray-200 shadow-sm px-6 py-4">
+        <div class="step-bar" id="step-bar"><!-- JS rendered --></div>
+      </div>
+
+      <!-- ① 基本信息 -->
+      <div id="step-1-body" class="bg-white rounded border border-gray-200 shadow-sm p-6" data-anno-id="route-basic">
+        <h2 class="text-base font-semibold text-gray-800 mb-5 flex items-center gap-2">
+          <i class="fa-solid fa-circle-info text-blue-500 text-sm"></i> 基本信息
+        </h2>
+        <div class="max-w-sm space-y-5">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">对外模型名</label>
+            <input id="f-model" type="text" value="auto" disabled
+                   class="w-full bg-gray-100 border border-gray-200 rounded px-3 py-2 text-sm text-gray-500 cursor-not-allowed">
+            <p class="text-xs text-gray-400 mt-1">每个集群仅一条智能路由，统一以 <code class="bg-gray-100 px-1 rounded font-mono">model=auto</code> 暴露。</p>
+          </div>
+          <div data-anno-id="route-cluster">
+            <label class="block text-sm font-medium text-gray-700 mb-1">集群 <span class="text-red-500">*</span></label>
+            <select id="f-cluster" class="w-full bg-gray-50 border border-gray-200 rounded px-3 py-2 text-sm focus:outline-none focus:border-blue-500"></select>
+            <p class="text-xs text-gray-400 mt-1">不同集群的信号 / 决策 / 目标模型相互隔离。</p>
+          </div>
+          <div data-anno-id="route-strategy-mode">
+            <label class="block text-sm font-medium text-gray-700 mb-2">策略模式 <span class="text-red-500">*</span></label>
+            <div id="strategy-mode-options"></div>
+            <p id="strategy-mode-hint" class="text-xs text-gray-400 mt-2">选择该路由的配置方式。</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ② 信号配置 -->
+      <div id="step-2-body" class="hidden bg-white rounded border border-gray-200 shadow-sm" data-anno-id="route-signals">
+        <div class="px-6 py-4 border-b border-gray-100">
+          <h2 class="text-base font-semibold text-gray-800 flex items-center gap-2">
+            <i id="step2-icon" class="fa-solid fa-diagram-project text-blue-500 text-sm"></i> <span id="step2-title">信号配置</span>
+          </h2>
+          <p class="text-xs text-gray-400 mt-1" id="step2-hint">启用需要的信号类型并配置规则。语义嵌入与请求复杂度需各自配置 vsr Embedding 模型；领域分类使用官方 14 类 domain。</p>
+        </div>
+        <div class="p-6 space-y-3 hidden" id="basic-policy-sections"><!-- JS rendered --></div>
+        <div class="p-6 space-y-3" id="signal-sections"><!-- JS rendered --></div>
+      </div>
+
+      <!-- ③ 决策配置 -->
+      <div id="step-3-body" class="hidden bg-white rounded border border-gray-200 shadow-sm" data-anno-id="route-decisions">
+        <div class="px-6 py-4 border-b border-gray-100 flex items-start justify-between">
+          <div>
+            <h2 class="text-base font-semibold text-gray-800 flex items-center gap-2">
+              <i class="fa-solid fa-code-branch text-blue-500 text-sm"></i> <span id="step3-title">决策配置</span>
+            </h2>
+            <p class="text-xs text-gray-400 mt-1 hidden" id="step3-hint"></p>
+          </div>
+          <button type="button" onclick="addDecision()"
+                  class="flex-shrink-0 ml-4 px-3 py-1.5 border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded text-sm whitespace-nowrap">
+            <i class="fa-solid fa-plus mr-1"></i>添加决策
+          </button>
+        </div>
+        <div class="p-6 space-y-4">
+          <div id="decisions-container" class="space-y-4"></div>
+        </div>
+      </div>
+
+      </div><!-- /.form-page-body -->
+
+      <!-- 页面底部操作栏 -->
+      <div id="form-footer" class="form-footer-bar">
+        <button id="prev-btn" type="button" onclick="prevStep()"
+                class="hidden px-4 py-2 border border-gray-300 rounded text-gray-700 hover:bg-gray-50 text-sm">
+          <i class="fa-solid fa-arrow-left mr-1"></i> 上一步
+        </button>
+        <div id="form-footer-actions" class="form-footer-actions">
+          <a href="/admin/ai-gateway/v1/pools.html"
+             class="px-4 py-2 border border-gray-300 rounded text-gray-700 hover:bg-gray-50 text-sm">取消</a>
+          <button id="next-btn" type="button" onclick="nextStep()"
+                  class="px-5 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 text-sm">
+            下一步 <i class="fa-solid fa-arrow-right ml-1"></i>
+          </button>
+          <button id="submit-btn" type="button" onclick="submitForm()"
+                  class="hidden px-5 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 text-sm">
+            <i class="fa-solid fa-floppy-disk mr-1"></i>保存
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 抽屉：规则语法说明 -->
+    <div id="syntax-drawer-overlay" class="fixed inset-0 bg-black/30 z-40 hidden" onclick="closeSyntaxDrawer()"></div>
+    <aside id="syntax-drawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-white border-l border-gray-200 shadow-2xl z-50 flex flex-col translate-x-full transition-transform">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200">
+        <h3 class="text-sm font-semibold text-gray-800">规则语法说明</h3>
+        <button type="button" onclick="closeSyntaxDrawer()" class="text-gray-400 hover:text-gray-600" aria-label="关闭">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto px-5 py-4 space-y-5 text-sm text-gray-600">
+        <p class="text-xs text-gray-500">表达式使用 <b>CEL</b>（Common Expression Language）语法，必须返回 <code class="text-[11px] bg-gray-100 px-1 rounded">bool</code>。规则按数组顺序求值，第一条命中的生效。</p>
+
+        <div>
+          <h4 class="text-xs font-semibold text-gray-700 mb-2">可用变量</h4>
+          <table class="w-full text-xs text-gray-500">
+            <thead>
+              <tr class="border-b border-gray-300 text-left">
+                <th class="py-1.5 pr-3 font-medium text-gray-700">变量</th>
+                <th class="py-1.5 pr-3 font-medium text-gray-700">类型</th>
+                <th class="py-1.5 font-medium text-gray-700">说明</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="border-b border-gray-100"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">headers</td><td class="py-1.5 pr-3 text-gray-400">map</td><td class="py-1.5">请求头，key 全小写</td></tr>
+              <tr class="border-b border-gray-100"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">cookies</td><td class="py-1.5 pr-3 text-gray-400">map</td><td class="py-1.5">Cookie 键值对</td></tr>
+              <tr class="border-b border-gray-100"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">query</td><td class="py-1.5 pr-3 text-gray-400">map</td><td class="py-1.5">URL query 参数</td></tr>
+              <tr class="border-b border-gray-100"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">model</td><td class="py-1.5 pr-3 text-gray-400">string</td><td class="py-1.5">body.model 当前值</td></tr>
+              <tr class="border-b border-gray-100"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">stream</td><td class="py-1.5 pr-3 text-gray-400">bool</td><td class="py-1.5">body.stream，缺失为 false</td></tr>
+              <tr class="border-b border-gray-100"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">method</td><td class="py-1.5 pr-3 text-gray-400">string</td><td class="py-1.5">HTTP method（大写）</td></tr>
+              <tr class="border-b border-gray-100"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">path</td><td class="py-1.5 pr-3 text-gray-400">string</td><td class="py-1.5">HTTP path，不含 query</td></tr>
+              <tr class="border-b border-gray-100 bg-blue-50/40"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">weekday</td><td class="py-1.5 pr-3 text-gray-400">int</td><td class="py-1.5">0=周日, 1-5=周一至周五, 6=周六</td></tr>
+              <tr class="border-b border-gray-100 bg-blue-50/40"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">hour / minute</td><td class="py-1.5 pr-3 text-gray-400">int</td><td class="py-1.5">0-23 / 0-59（按 timezone 转换）</td></tr>
+              <tr class="border-b border-gray-100 bg-blue-50/40"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">dayOfMonth</td><td class="py-1.5 pr-3 text-gray-400">int</td><td class="py-1.5">1-31，本地时区</td></tr>
+              <tr class="border-b border-gray-100 bg-blue-50/40"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">isWeekday</td><td class="py-1.5 pr-3 text-gray-400">bool</td><td class="py-1.5">周一至周五为 true</td></tr>
+              <tr class="border-b border-gray-100 bg-green-50/40"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">promptLength</td><td class="py-1.5 pr-3 text-gray-400">int</td><td class="py-1.5">messages 纯文本累计字符数</td></tr>
+              <tr class="border-b border-gray-100 bg-green-50/40"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">hasImage</td><td class="py-1.5 pr-3 text-gray-400">bool</td><td class="py-1.5">messages 是否含图片</td></tr>
+              <tr class="border-b border-gray-100 bg-green-50/40"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">maxTokens</td><td class="py-1.5 pr-3 text-gray-400">int</td><td class="py-1.5">body.max_tokens，缺失为 0</td></tr>
+              <tr class="bg-green-50/40"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">messageCount</td><td class="py-1.5 pr-3 text-gray-400">int</td><td class="py-1.5">messages 数组长度</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-semibold text-gray-700 mb-2">操作符</h4>
+          <table class="w-full text-xs text-gray-500">
+            <tbody>
+              <tr class="border-b border-gray-100"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">==  !=  &gt;  &gt;=  &lt;  &lt;=</td><td class="py-1.5">比较</td></tr>
+              <tr class="border-b border-gray-100"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">&amp;&amp;  ||  !</td><td class="py-1.5">逻辑与 / 或 / 非</td></tr>
+              <tr class="border-b border-gray-100"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">.contains()  .startsWith()  .endsWith()</td><td class="py-1.5">字符串方法</td></tr>
+              <tr class="border-b border-gray-100"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">s.matches("regex")</td><td class="py-1.5">正则匹配</td></tr>
+              <tr class="border-b border-gray-100"><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">m["key"]  has(m.key)</td><td class="py-1.5">map 取值 / 判存在</td></tr>
+              <tr><td class="py-1.5 pr-3 font-mono text-gray-700 whitespace-nowrap">cond ? a : b</td><td class="py-1.5">三元表达式</td></tr>
+            </tbody>
+          </table>
+          <p class="text-[11px] text-gray-400 mt-1.5"><i class="fa-solid fa-circle-info mr-0.5"></i>map 变量索引不存在的 key 会导致运行期 error（该规则跳过）。如需安全判断请用 <code class="bg-gray-100 px-1 rounded">has(headers.x_foo)</code>。</p>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-semibold text-gray-700 mb-2">表达式示例</h4>
+          <div class="space-y-2">
+            <div class="bg-gray-50 rounded p-3 border border-gray-100">
+              <div class="text-xs font-medium text-gray-700 mb-1">VIP 租户路由</div>
+              <code class="block text-[11px] font-mono text-blue-700 bg-blue-50 rounded px-2 py-1">headers["x-tenant-tier"] == "pro"</code>
+              <p class="text-[11px] text-gray-400 mt-1">按请求头 X-Tenant-Tier 区分租户等级，Pro 走高质量模型。</p>
+            </div>
+            <div class="bg-gray-50 rounded p-3 border border-gray-100">
+              <div class="text-xs font-medium text-gray-700 mb-1">图片请求走视觉模型</div>
+              <code class="block text-[11px] font-mono text-blue-700 bg-blue-50 rounded px-2 py-1">hasImage == true</code>
+              <p class="text-[11px] text-gray-400 mt-1">messages 含图片时路由到视觉模型（如 qwen-vl-plus）。</p>
+            </div>
+            <div class="bg-gray-50 rounded p-3 border border-gray-100">
+              <div class="text-xs font-medium text-gray-700 mb-1">大窗口 Token 阈值</div>
+              <code class="block text-[11px] font-mono text-blue-700 bg-blue-50 rounded px-2 py-1">maxTokens &gt; 4096</code>
+              <p class="text-[11px] text-gray-400 mt-1">max_tokens 超过阈值走长上下文模型。</p>
+            </div>
+            <div class="bg-gray-50 rounded p-3 border border-gray-100">
+              <div class="text-xs font-medium text-gray-700 mb-1">工作日上班时间</div>
+              <code class="block text-[11px] font-mono text-blue-700 bg-blue-50 rounded px-2 py-1">isWeekday &amp;&amp; hour &gt;= 9 &amp;&amp; hour &lt; 18</code>
+              <p class="text-[11px] text-gray-400 mt-1">工作日 9:00-18:00 走高质量模型，其余走兜底。</p>
+            </div>
+            <div class="bg-gray-50 rounded p-3 border border-gray-100">
+              <div class="text-xs font-medium text-gray-700 mb-1">组合条件</div>
+              <code class="block text-[11px] font-mono text-blue-700 bg-blue-50 rounded px-2 py-1">isWeekday &amp;&amp; hour &gt;= 9 &amp;&amp; hour &lt; 18 &amp;&amp; !hasImage</code>
+              <p class="text-[11px] text-gray-400 mt-1">工作日白天的纯文本请求走强模型，其余走兜底。</p>
+            </div>
+            <div class="bg-gray-50 rounded p-3 border border-gray-100">
+              <div class="text-xs font-medium text-gray-700 mb-1">月底降级省成本</div>
+              <code class="block text-[11px] font-mono text-blue-700 bg-blue-50 rounded px-2 py-1">dayOfMonth &gt; 25</code>
+              <p class="text-[11px] text-gray-400 mt-1">每月 25 号后统一走廉价模型，控制账单成本。</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    (function () {
+      let state = null;
+      let currentStep = 1;
+      let isEditMode = false;
+      const ADVANCED_STEP_LABELS = ['基本信息', '信号配置', '决策配置'];
+      const BASIC_STEP_LABELS = ['基本信息', '策略配置'];
+      const BASIC_POLICY_HELP = {
+        overview: '基础策略支持同时配置时间段规则、请求长度规则与自定义策略规则。系统按页面顺序依次匹配：先检查时间段规则，再检查请求长度规则，最后检查自定义策略规则；命中后立即使用对应目标模型。',
+        time: '按时间窗口将请求路由到不同模型，适合白天高质量、夜间成本优先等场景。',
+        length: '按 Token 区间将请求路由到不同模型，短请求可走轻量模型，长请求走长上下文模型。',
+        custom: '使用 CEL 表达式自定义匹配条件（headers、时间、Token 数、图片检测等变量），规则按顺序求值，第一条命中即生效。',
+      };
+      const ADVANCED_STEP_HELP = {
+        signals: '启用需要的信号类型并配置规则。语义嵌入与请求复杂度需各自配置 vsr Embedding 模型；领域分类使用官方 14 类 domain。',
+        signalsEdit: '编辑模式下 Embedding / Domain 分类模型的配置项不可修改；信号规则可正常编辑与新增。',
+        decisions: '按优先级将信号条件组合，命中时路由到指定模型。fallback 固定兜底（优先级 0，不可删除）。',
+      };
+
+      function M() { return window.HydraAIGatewayV1; }
+      function esc(v) {
+        if (M() && M().escapeHtml) return M().escapeHtml(v);
+        return String(v == null ? '' : v)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function fieldHelp(text) {
+        if (!text) return '';
+        return `<span class="plugin-help-anchor inline-flex align-middle ml-0.5" onclick="event.stopPropagation()" tabindex="0">
+          <i class="fa-solid fa-circle-question text-[12px] text-gray-400 hover:text-blue-500 cursor-help"></i>
+          <span class="plugin-help-popover signal-field-help" role="tooltip">${esc(text)}</span>
+        </span>`;
+      }
+      function labelWithHelp(text, help) {
+        return `${esc(text)}${fieldHelp(help)}`;
+      }
+      function uid(p) { return `${p}-${Date.now()}-${Math.floor(Math.random() * 1000)}`; }
+      function strategyMode() { return state?.strategyMode || 'basic'; }
+      function isBasicMode() { return strategyMode() === 'basic'; }
+      function stepLabels() { return isBasicMode() ? BASIC_STEP_LABELS : ADVANCED_STEP_LABELS; }
+      function totalSteps() { return stepLabels().length; }
+
+      /* ---------- Toast ---------- */
+      function toast(msg) {
+        let el = document.getElementById('hydra-toast');
+        if (!el) {
+          el = document.createElement('div');
+          el.id = 'hydra-toast';
+          document.body.appendChild(el);
+        }
+        el.textContent = msg;
+        requestAnimationFrame(() => el.classList.add('show'));
+        clearTimeout(el.__t);
+        el.__t = setTimeout(() => el.classList.remove('show'), 2200);
+      }
+
+      /* ---------- Step bar ---------- */
+      function renderStepBar() {
+        const bar = document.getElementById('step-bar');
+        const labels = stepLabels();
+        bar.innerHTML = labels.map((label, i) => {
+          const n = i + 1;
+          const done = n < currentStep;
+          const active = n === currentStep;
+          const nodeCls = done ? 'step-node is-done' : active ? 'step-node is-active' : 'step-node';
+          const labelCls = active ? 'step-label active' : done ? 'step-label done' : 'step-label';
+          const inner = done ? '<i class="fa-solid fa-check text-[10px]"></i>' : String(n);
+          const connector = n < labels.length
+            ? `<div class="step-connector${n < currentStep ? ' done' : ''}"></div>`
+            : '';
+          return `
+            <div class="step-item">
+              <div class="${nodeCls}">${inner}</div>
+              <span class="${labelCls}">${label}</span>
+            </div>
+            ${connector}
+          `;
+        }).join('');
+      }
+
+      function showStep(n) {
+        const maxStep = totalSteps();
+        if (n > maxStep) n = maxStep;
+        currentStep = n;
+        for (let i = 1; i <= 3; i++) {
+          document.getElementById(`step-${i}-body`).classList.toggle('hidden', i !== n);
+        }
+        document.getElementById('prev-btn').classList.toggle('hidden', n === 1);
+        document.getElementById('next-btn').classList.toggle('hidden', n === maxStep);
+        document.getElementById('submit-btn').classList.toggle('hidden', n !== maxStep);
+        renderStepBar();
+        if (n === 2) {
+          renderStep2();
+        }
+        if (n === 3 && !isBasicMode()) {
+          updateStep3Header();
+          renderDecisions();
+        }
+      }
+
+      window.nextStep = function () {
+        if (currentStep === 1 && !state.clusterId) { toast('请选择集群'); return; }
+        if (currentStep < totalSteps()) showStep(currentStep + 1);
+      };
+      window.prevStep = function () {
+        if (currentStep > 1) showStep(currentStep - 1);
+      };
+
+      /* ---------- State ---------- */
+      function emptyGroup(type) {
+        const model = (M().CLASSIFIER_MODELS[type] || [])[0];
+        return {
+          enabled: type === 'embeddings',
+          classifier: model ? {
+            type, modelKey: model.key, modelName: model.name, source: model.source,
+            ready: 'pending', deployMode: 'online', pvcId: M().defaultPvcId(state?.clusterId || M().CLUSTERS[0]?.id),
+          } : null,
+          rules: [],
+        };
+      }
+
+      function syncClassifiersPvcForCluster() {
+        const pvcs = M().pvcVolumesForCluster(state.clusterId);
+        if (!pvcs.length) return;
+        Object.keys(state.signalGroups).forEach(type => {
+          const cls = state.signalGroups[type].classifier;
+          if (!cls) return;
+          if (!pvcs.some(p => p.id === cls.pvcId)) cls.pvcId = pvcs[0].id;
+          cls.ready = 'pending';
+        });
+      }
+
+      function emptyBasicPolicy() {
+        return {
+          timezone: 'Asia/Shanghai',
+          sections: { timeOpen: false, lengthOpen: false },
+          timeRules: [
+            { id: uid('time'), name: '工作时间', enabled: true, startTime: '09:00', endTime: '18:00', days: ['mon', 'tue', 'wed', 'thu', 'fri'], targetModel: M().MARKETPLACE_MODELS[1]?.key || M().MARKETPLACE_MODELS[0].key },
+            { id: uid('time'), name: '非工作时间', enabled: true, startTime: '18:00', endTime: '09:00', days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], targetModel: M().MARKETPLACE_MODELS[0].key },
+          ],
+          lengthRules: [
+            { id: uid('len'), name: '短请求轻量模型', enabled: true, minTokens: '0', minTokenUnit: '', maxTokens: '50', maxTokenUnit: '', targetModel: M().MARKETPLACE_MODELS[0].key },
+            { id: uid('len'), name: '长上下文模型', enabled: true, minTokens: '8', minTokenUnit: 'K', maxTokens: '1024', maxTokenUnit: 'K', targetModel: M().MARKETPLACE_MODELS[1]?.key || M().MARKETPLACE_MODELS[0].key },
+          ],
+          customRules: [],
+          fallbackModel: 'public/vsr-fallback',
+        };
+      }
+
+      function defaultRoute() {
+        return {
+          id: null,
+          clusterId: M().CLUSTERS[0].id,
+          clusterName: M().CLUSTERS[0].name,
+          externalModel: 'auto',
+          status: 'enabled',
+          strategyMode: 'basic',
+          basicPolicy: emptyBasicPolicy(),
+          signalGroups: {
+            embeddings: emptyGroup('embeddings'),
+            domains:    emptyGroup('domains'),
+            complexity: emptyGroup('complexity'),
+            context:    emptyGroup('context'),
+          },
+          decisions: [
+            {
+              id: uid('dec'),
+              name: 'decision_1',
+              description: '',
+              priority: '',
+              operator: 'AND',
+              expanded: true,
+              conditions: [{ type: 'embeddings', name: '' }],
+              modelRefs: [{ source: 'marketplace', modelKey: M().MARKETPLACE_MODELS[0].key }],
+            },
+            {
+              id: 'fallback', name: 'fallback',
+              description: '兜底决策，当无其他决策命中时生效。',
+              priority: 0, operator: 'OR', conditions: [],
+              modelRefs: [{ source: 'marketplace', modelKey: 'public/vsr-fallback' }],
+              fixed: true,
+              expanded: true,
+            },
+          ],
+        };
+      }
+
+      function ensureSingleModelRef(dec) {
+        if (!dec.modelRefs || !dec.modelRefs.length) {
+          dec.modelRefs = [{ source: 'marketplace', modelKey: M().MARKETPLACE_MODELS[0].key }];
+        } else {
+          dec.modelRefs = [{ source: dec.modelRefs[0].source, modelKey: dec.modelRefs[0].modelKey }];
+        }
+      }
+
+      /* ---------- Step 1: Basic ---------- */
+      function renderBasic() {
+        const sel = document.getElementById('f-cluster');
+        sel.innerHTML = M().CLUSTERS.map(c =>
+          `<option value="${esc(c.id)}" ${c.id === state.clusterId ? 'selected' : ''}>${esc(c.name)}</option>`
+        ).join('');
+        sel.onchange = () => {
+          state.clusterId = sel.value;
+          const c = M().findCluster(sel.value);
+          state.clusterName = c ? c.name : sel.value;
+          syncClassifiersPvcForCluster();
+          if (currentStep === 2) renderStep2();
+        };
+        renderStrategyModeOptions();
+      }
+
+      function renderStrategyModeOptions() {
+        const box = document.getElementById('strategy-mode-options');
+        if (!box) return;
+        box.innerHTML = `
+          <select id="strategy-mode-select"
+                  class="w-full bg-white border border-gray-200 rounded px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+            ${['basic', 'advanced'].map(mode => {
+              const meta = M().strategyModeMeta(mode);
+              return `<option value="${mode}" ${strategyMode() === mode ? 'selected' : ''}>${meta.label}</option>`;
+            }).join('')}
+          </select>
+        `;
+        const select = document.getElementById('strategy-mode-select');
+        if (select) select.onchange = () => setStrategyMode(select.value);
+        document.getElementById('strategy-mode-hint').textContent = M().strategyModeMeta(strategyMode()).desc;
+      }
+
+      window.setStrategyMode = function (mode) {
+        state.strategyMode = mode;
+        if (!state.basicPolicy) state.basicPolicy = emptyBasicPolicy();
+        renderBasic();
+        document.getElementById('strategy-mode-hint').textContent = M().strategyModeMeta(strategyMode()).desc;
+        if (currentStep > totalSteps()) {
+          showStep(totalSteps());
+        } else {
+          renderStepBar();
+          if (currentStep === 2) renderStep2();
+          if (currentStep === 3 && !isBasicMode()) {
+            updateStep3Header();
+            renderDecisions();
+          }
+        }
+      };
+
+      function updateStep2Hint() {
+        const el = document.getElementById('step2-hint');
+        if (!el) return;
+        el.classList.add('hidden');
+        el.textContent = '';
+      }
+
+      function updateStep3Header() {
+        const title = document.getElementById('step3-title');
+        const hint = document.getElementById('step3-hint');
+        if (!title) return;
+        if (hint) {
+          hint.classList.add('hidden');
+          hint.textContent = '';
+        }
+        if (isBasicMode()) {
+          title.textContent = '决策配置';
+          return;
+        }
+        title.innerHTML = `决策配置${fieldHelp(ADVANCED_STEP_HELP.decisions)}`;
+      }
+
+      /* ---------- Step 2: Basic policy / Signals ---------- */
+      function renderStep2() {
+        updateStep2Hint();
+        const title = document.getElementById('step2-title');
+        const icon = document.getElementById('step2-icon');
+        const basicBox = document.getElementById('basic-policy-sections');
+        const signalBox = document.getElementById('signal-sections');
+        if (isBasicMode()) {
+          title.innerHTML = `策略配置${fieldHelp(BASIC_POLICY_HELP.overview)}`;
+          icon.className = 'fa-solid fa-sliders text-blue-500 text-sm';
+          basicBox.classList.remove('hidden');
+          signalBox.classList.add('hidden');
+          renderBasicPolicy();
+        } else {
+          const signalsHelp = isEditMode ? ADVANCED_STEP_HELP.signalsEdit : ADVANCED_STEP_HELP.signals;
+          title.innerHTML = `信号配置${fieldHelp(signalsHelp)}`;
+          icon.className = 'fa-solid fa-diagram-project text-blue-500 text-sm';
+          basicBox.classList.add('hidden');
+          signalBox.classList.remove('hidden');
+          renderSignalSections();
+        }
+      }
+
+      function ensureBasicPolicy() {
+        if (!state.basicPolicy) state.basicPolicy = emptyBasicPolicy();
+        const p = state.basicPolicy;
+        if (p.type === 'context_length' && !p.lengthRules && p.rules) {
+          p.lengthRules = p.rules;
+          delete p.rules;
+        } else if (p.rules && !p.timeRules) {
+          p.timeRules = p.rules;
+          delete p.rules;
+        }
+        if (!p.timeRules) p.timeRules = [];
+        if (!p.lengthRules) p.lengthRules = [];
+        if (!p.customRules) p.customRules = [];
+        if (!p.sections) p.sections = { timeOpen: false, lengthOpen: false };
+        if (p.sections.timeOpen === undefined) p.sections.timeOpen = false;
+        if (p.sections.lengthOpen === undefined) p.sections.lengthOpen = false;
+        p.timeRules.forEach(ensureBasicRuleTarget);
+        p.lengthRules.forEach(ensureBasicRuleTarget);
+        p.customRules.forEach(r => {
+          ensureBasicRuleTarget(r);
+          if (!r.expression && r.field) {
+            const op = { eq: '==', contains: '.contains', between: 'between', gt: '>', lt: '<' }[r.operator] || r.operator || '==';
+            r.expression = r.field.startsWith('header:')
+              ? `headers["${r.field.replace('header:', '')}"] ${op} "${r.value || ''}"`
+              : `${r.field} ${op} "${r.value || ''}"`;
+          }
+        });
+        ensureBasicFallbackTarget(p);
+        delete p.type;
+        return p;
+      }
+
+      function inferModelSource(modelKey) {
+        return String(modelKey || '').startsWith('custom/') ? 'custom' : 'marketplace';
+      }
+
+      function ensureBasicRuleTarget(rule) {
+        if (!rule) return;
+        if (!rule.targetModelRef) {
+          rule.targetModelRef = {
+            source: inferModelSource(rule.targetModel),
+            modelKey: rule.targetModel || M().MARKETPLACE_MODELS[0].key,
+          };
+        }
+        if (!rule.targetModelRef.source) rule.targetModelRef.source = inferModelSource(rule.targetModelRef.modelKey);
+        if (!rule.targetModelRef.modelKey) {
+          rule.targetModelRef.modelKey = (rule.targetModelRef.source === 'custom' ? M().CUSTOM_MODELS : M().MARKETPLACE_MODELS)[0].key;
+        }
+        rule.targetModel = rule.targetModelRef.modelKey;
+      }
+
+      function ensureBasicFallbackTarget(policy) {
+        if (!policy.fallbackModelRef) {
+          policy.fallbackModelRef = {
+            source: inferModelSource(policy.fallbackModel),
+            modelKey: policy.fallbackModel || 'public/vsr-fallback',
+          };
+        }
+        if (!policy.fallbackModelRef.source) policy.fallbackModelRef.source = inferModelSource(policy.fallbackModelRef.modelKey);
+        if (!policy.fallbackModelRef.modelKey) {
+          policy.fallbackModelRef.modelKey = (policy.fallbackModelRef.source === 'custom' ? M().CUSTOM_MODELS : M().MARKETPLACE_MODELS)[0].key;
+        }
+        policy.fallbackModel = policy.fallbackModelRef.modelKey;
+      }
+
+      function totalBasicRuleCount(policy) {
+        return (policy.timeRules || []).length + (policy.lengthRules || []).length + (policy.customRules || []).length;
+      }
+
+      function renderBasicPolicy() {
+        const policy = ensureBasicPolicy();
+        const box = document.getElementById('basic-policy-sections');
+        const timeOpen = !!policy.sections.timeOpen;
+        const lengthOpen = !!policy.sections.lengthOpen;
+        const timePanel = `
+          <div class="border border-gray-200 rounded-lg p-4 bg-white">
+            <div class="flex items-start justify-between gap-4 ${timeOpen ? 'mb-3' : ''}">
+              <div class="flex-1 cursor-pointer" onclick="toggleBasicSection('time')">
+                <div class="text-sm font-semibold text-gray-800 flex items-center gap-1">时间段规则${fieldHelp(BASIC_POLICY_HELP.time)}</div>
+              </div>
+              <button type="button" onclick="toggleBasicSection('time')" class="text-gray-400 hover:text-blue-500">
+                <i class="fa-solid fa-chevron-${timeOpen ? 'down' : 'right'} text-xs"></i>
+              </button>
+            </div>
+            <div class="${timeOpen ? 'space-y-3' : 'hidden'}">
+              ${(policy.timeRules || []).map((rule, i) => basicTimeRuleHTML(rule, i)).join('') || '<div class="text-xs text-gray-400 border border-dashed border-gray-200 rounded p-3 text-center">暂无时间段规则</div>'}
+              <div class="pt-1">
+                <button type="button" onclick="addBasicTimeRule()" class="text-xs text-blue-600 hover:underline whitespace-nowrap">
+                  <i class="fa-solid fa-plus mr-0.5"></i>添加时间段
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+        const lengthPanel = `
+          <div class="border border-gray-200 rounded-lg p-4 bg-white">
+            <div class="flex items-start justify-between gap-4 ${lengthOpen ? 'mb-3' : ''}">
+              <div class="flex-1 cursor-pointer" onclick="toggleBasicSection('length')">
+                <div class="text-sm font-semibold text-gray-800 flex items-center gap-1">请求长度规则${fieldHelp(BASIC_POLICY_HELP.length)}</div>
+              </div>
+              <button type="button" onclick="toggleBasicSection('length')" class="text-gray-400 hover:text-blue-500">
+                <i class="fa-solid fa-chevron-${lengthOpen ? 'down' : 'right'} text-xs"></i>
+              </button>
+            </div>
+            <div class="${lengthOpen ? 'space-y-3' : 'hidden'}">
+              ${(policy.lengthRules || []).map((rule, i) => basicLengthRuleHTML(rule, i)).join('') || '<div class="text-xs text-gray-400 border border-dashed border-gray-200 rounded p-3 text-center">暂无长度规则</div>'}
+              <div class="pt-1">
+                <button type="button" onclick="addBasicLengthRule()" class="text-xs text-blue-600 hover:underline whitespace-nowrap">
+                  <i class="fa-solid fa-plus mr-0.5"></i>添加长度区间
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+        box.innerHTML = `
+          ${timePanel}
+          ${lengthPanel}
+          <div class="border border-gray-200 rounded-lg p-4 bg-white">
+            <div class="flex items-center justify-between mb-3">
+              <div class="text-sm font-semibold text-gray-800 flex items-center gap-1">自定义策略规则${fieldHelp(BASIC_POLICY_HELP.custom)}</div>
+              <button type="button" onclick="addCustomPolicyRule()" class="text-xs text-blue-600 hover:underline">
+                <i class="fa-solid fa-plus mr-0.5"></i>添加规则
+              </button>
+            </div>
+            <div class="mb-3 flex items-center justify-end">
+              <button type="button" onclick="openSyntaxDrawer()" class="inline-flex items-center gap-1.5 text-[11px] text-gray-400 hover:text-blue-600 transition-colors whitespace-nowrap">
+                <i class="fa-solid fa-book-open"></i>
+                <span>语法说明</span>
+                <i class="fa-solid fa-arrow-right text-[10px]"></i>
+              </button>
+            </div>
+            <div class="space-y-3">${(policy.customRules || []).map((rule, i) => customPolicyRuleHTML(rule, i)).join('') || '<div class="text-xs text-gray-400 border border-dashed border-gray-200 rounded p-3 text-center">暂无自定义规则，点击「添加规则」创建</div>'}</div>
+          </div>
+          <div class="border border-amber-200 bg-amber-50 rounded-lg p-4">
+            <label class="block text-sm font-semibold text-amber-950 mb-1">兜底模型</label>
+            ${basicModelRefHTML('fallback', -1, policy.fallbackModelRef)}
+            <p class="text-xs text-amber-900 mt-1">没有规则命中或目标模型不可用时使用。</p>
+          </div>
+        `;
+      }
+
+      function modelOptions(selected) {
+        return M().MARKETPLACE_MODELS.concat(M().CUSTOM_MODELS).map(model =>
+          `<option value="${esc(model.key)}" ${model.key === selected ? 'selected' : ''}>${esc(model.name)}</option>`
+        ).join('');
+      }
+
+      function basicModelOptions(source, selected) {
+        const list = source === 'custom' ? M().CUSTOM_MODELS : M().MARKETPLACE_MODELS;
+        return list.map(model =>
+          `<option value="${esc(model.key)}" ${model.key === selected ? 'selected' : ''}>${esc(model.name)}</option>`
+        ).join('');
+      }
+
+      function basicModelRefHTML(kind, index, ref) {
+        return `
+          <div class="grid gap-2 items-end" style="grid-template-columns:140px 1fr">
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-0.5">来源</label>
+              <select onchange="setBasicModelRef('${kind}',${index},'source',this.value)"
+                      class="w-full bg-white border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500">
+                <option value="marketplace" ${ref.source === 'marketplace' ? 'selected' : ''}>MaaS 模型</option>
+                <option value="custom" ${ref.source === 'custom' ? 'selected' : ''}>自部署模型</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-0.5">模型</label>
+              <select onchange="setBasicModelRef('${kind}',${index},'modelKey',this.value)"
+                      class="w-full bg-white border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500">
+                ${basicModelOptions(ref.source, ref.modelKey)}
+              </select>
+            </div>
+          </div>
+        `;
+      }
+
+      function dayChips(days, index) {
+        const set = new Set(days || []);
+        return Object.entries(M().WEEKDAY_LABELS).map(([key, label]) => `
+          <label class="mmlu-chip">
+            <input type="checkbox" ${set.has(key) ? 'checked' : ''} onchange="toggleBasicRuleDay(${index}, '${key}', this.checked)">${esc(label)}
+          </label>
+        `).join('');
+      }
+
+      function basicLengthTokenFieldHTML(bound, rule, index) {
+        const parts = contextTokenParts(rule, bound);
+        const FH = M().SIGNAL_FIELD_HELP.context;
+        const label = bound === 'min' ? '最小 Token 数' : '最大 Token 数';
+        const help = bound === 'min' ? FH.minTokens : FH.maxTokens;
+        const valId = `len-${bound}-val-${index}`;
+        const unitId = `len-${bound}-unit-${index}`;
+        const placeholder = bound === 'min' ? '如 0、8' : '如 50、1024';
+        return `
+          <div>
+            <label class="flex items-center text-xs text-gray-500 mb-1">${labelWithHelp(label, help)}</label>
+            <div class="flex gap-2">
+              <input id="${valId}" value="${esc(parts.value)}" onchange="setBasicLengthToken(${index},'${bound}',this.value, document.getElementById('${unitId}').value)"
+                     placeholder="${placeholder}"
+                     class="min-w-0 flex-1 bg-white border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500">
+              <select id="${unitId}" onchange="setBasicLengthToken(${index},'${bound}', document.getElementById('${valId}').value, this.value)"
+                      class="w-16 bg-white border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500">
+                <option value="" ${!parts.unit ? 'selected' : ''}>—</option>
+                <option value="K" ${parts.unit === 'K' ? 'selected' : ''}>K</option>
+                <option value="M" ${parts.unit === 'M' ? 'selected' : ''}>M</option>
+              </select>
+            </div>
+          </div>
+        `;
+      }
+
+      function basicLengthRuleHTML(rule, index) {
+        return `
+          <div class="border border-gray-200 rounded bg-gray-50 p-3">
+            <div class="flex items-center justify-between mb-3">
+              <div class="text-xs font-medium text-gray-800">${esc(rule.name || `长度规则 ${index + 1}`)}</div>
+              <button type="button" onclick="removeBasicLengthRule(${index})" class="text-gray-300 hover:text-red-500"><i class="fa-solid fa-trash-can text-xs"></i></button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">规则名称</label>
+                <input value="${esc(rule.name || '')}" onchange="setBasicLengthRule(${index}, 'name', this.value)"
+                       class="w-full bg-white border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500">
+              </div>
+              <div class="md:col-span-2">
+                ${basicLengthTokenFieldHTML('min', rule, index)}
+              </div>
+              <div class="md:col-span-2">
+                ${basicLengthTokenFieldHTML('max', rule, index)}
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-xs text-gray-500 mb-1">目标模型</label>
+                ${basicModelRefHTML('length', index, rule.targetModelRef)}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function basicTimeRuleHTML(rule, index) {
+        return `
+          <div class="border border-gray-200 rounded bg-gray-50 p-3">
+            <div class="flex items-center justify-between mb-3">
+              <div class="text-xs font-medium text-gray-800">${esc(rule.name || `时间段规则 ${index + 1}`)}</div>
+              <button type="button" onclick="removeBasicTimeRule(${index})" class="text-gray-300 hover:text-red-500"><i class="fa-solid fa-trash-can text-xs"></i></button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">规则名称</label>
+                <input value="${esc(rule.name || '')}" onchange="setBasicRule(${index}, 'name', this.value)"
+                       class="w-full bg-white border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500">
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-xs text-gray-500 mb-1">开始时间</label>
+                <input type="time" value="${esc(rule.startTime || '09:00')}" onchange="setBasicRule(${index}, 'startTime', this.value)"
+                       class="w-full bg-white border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500">
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-xs text-gray-500 mb-1">结束时间</label>
+                <input type="time" value="${esc(rule.endTime || '18:00')}" onchange="setBasicRule(${index}, 'endTime', this.value)"
+                       class="w-full bg-white border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500">
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-xs text-gray-500 mb-1">生效日期</label>
+                <div class="mmlu-grid">${dayChips(rule.days, index)}</div>
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-xs text-gray-500 mb-1">目标模型</label>
+                ${basicModelRefHTML('time', index, rule.targetModelRef)}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function customPolicyRuleHTML(rule, index) {
+        return `
+          <div class="border border-gray-200 rounded bg-gray-50 p-3">
+            <div class="flex items-center justify-between mb-2">
+              <div class="text-xs font-medium text-gray-800">规则 ${index + 1}</div>
+              <button type="button" onclick="removeCustomPolicyRule(${index})" class="text-gray-300 hover:text-red-500"><i class="fa-solid fa-trash-can text-xs"></i></button>
+            </div>
+            <div class="space-y-2">
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">规则名称</label>
+                <input type="text"
+                  value="${esc(rule.name || '')}"
+                  onchange="setCustomPolicyRule(${index}, 'name', this.value)"
+                  placeholder="如：pro-tenant、image-vision"
+                  class="w-full bg-white border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500">
+              </div>
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <label class="text-xs text-gray-500">规则表达式</label>
+                  <div class="flex flex-wrap items-center gap-1 justify-end">
+                    <span class="text-[10px] text-gray-400"><i class="fa-solid fa-wand-magic-sparkles"></i> 快速插入</span>
+                    <button type="button" onclick="insertCustomTemplate(${index}, 'headers[&quot;x-tenant-tier&quot;] == &quot;pro&quot;')" class="text-[10px] border border-gray-200 rounded px-1.5 py-0.5 bg-white hover:bg-blue-50 hover:border-blue-200 text-gray-600 hover:text-blue-700 transition-colors">VIP 租户</button>
+                    <button type="button" onclick="insertCustomTemplate(${index}, 'hasImage == true')" class="text-[10px] border border-gray-200 rounded px-1.5 py-0.5 bg-white hover:bg-blue-50 hover:border-blue-200 text-gray-600 hover:text-blue-700 transition-colors">图片请求</button>
+                    <button type="button" onclick="insertCustomTemplate(${index}, 'maxTokens &gt; 4096')" class="text-[10px] border border-gray-200 rounded px-1.5 py-0.5 bg-white hover:bg-blue-50 hover:border-blue-200 text-gray-600 hover:text-blue-700 transition-colors">Token 阈值</button>
+                    <button type="button" onclick="insertCustomTemplate(${index}, 'isWeekday &amp;&amp; hour &gt;= 9 &amp;&amp; hour &lt; 18')" class="text-[10px] border border-gray-200 rounded px-1.5 py-0.5 bg-white hover:bg-blue-50 hover:border-blue-200 text-gray-600 hover:text-blue-700 transition-colors">工作时间</button>
+                    <button type="button" onclick="insertCustomTemplate(${index}, 'isWeekday &amp;&amp; hour &gt;= 9 &amp;&amp; hour &lt; 18 &amp;&amp; !hasImage')" class="text-[10px] border border-gray-200 rounded px-1.5 py-0.5 bg-white hover:bg-blue-50 hover:border-blue-200 text-gray-600 hover:text-blue-700 transition-colors">组合条件</button>
+                  </div>
+                </div>
+                <textarea rows="2"
+                  onchange="setCustomPolicyRule(${index}, 'expression', this.value)"
+                  placeholder='headers["x-tenant-tier"] == "pro"'
+                  class="w-full bg-white border border-gray-200 rounded px-2 py-1.5 text-xs font-mono focus:outline-none focus:border-blue-500 resize-y">${esc(rule.expression || '')}</textarea>
+              </div>
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">目标模型</label>
+                ${basicModelRefHTML('custom', index, rule.targetModelRef)}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      window.setBasicPolicy = function (field, value) {
+        ensureBasicPolicy()[field] = value;
+        renderBasicPolicy();
+      };
+      window.toggleBasicSection = function (section) {
+        const policy = ensureBasicPolicy();
+        if (section === 'time') policy.sections.timeOpen = !policy.sections.timeOpen;
+        if (section === 'length') policy.sections.lengthOpen = !policy.sections.lengthOpen;
+        renderBasicPolicy();
+      };
+      window.setBasicModelRef = function (kind, index, field, value) {
+        const policy = ensureBasicPolicy();
+        if (kind === 'fallback') {
+          const ref = policy.fallbackModelRef;
+          ref[field] = value;
+          if (field === 'source') ref.modelKey = (value === 'custom' ? M().CUSTOM_MODELS : M().MARKETPLACE_MODELS)[0].key;
+          policy.fallbackModel = ref.modelKey;
+          renderBasicPolicy();
+          return;
+        }
+        const list = kind === 'time'
+          ? policy.timeRules
+          : (kind === 'length' ? policy.lengthRules : policy.customRules);
+        const rule = list[index];
+        if (!rule) return;
+        ensureBasicRuleTarget(rule);
+        rule.targetModelRef[field] = value;
+        if (field === 'source') rule.targetModelRef.modelKey = (value === 'custom' ? M().CUSTOM_MODELS : M().MARKETPLACE_MODELS)[0].key;
+        rule.targetModel = rule.targetModelRef.modelKey;
+        renderBasicPolicy();
+      };
+      window.addBasicTimeRule = function () {
+        ensureBasicPolicy().timeRules.push({
+          id: uid('time'),
+          name: `时间段规则 ${ensureBasicPolicy().timeRules.length + 1}`,
+          enabled: true,
+          startTime: '09:00',
+          endTime: '18:00',
+          days: ['mon', 'tue', 'wed', 'thu', 'fri'],
+          targetModel: M().MARKETPLACE_MODELS[0].key,
+          targetModelRef: { source: 'marketplace', modelKey: M().MARKETPLACE_MODELS[0].key },
+        });
+        renderBasicPolicy();
+      };
+      window.removeBasicTimeRule = function (index) {
+        ensureBasicPolicy().timeRules.splice(index, 1);
+        renderBasicPolicy();
+      };
+      window.setBasicRule = function (index, field, value) {
+        ensureBasicPolicy().timeRules[index][field] = value;
+      };
+      window.toggleBasicRuleDay = function (index, day, checked) {
+        const rule = ensureBasicPolicy().timeRules[index];
+        const set = new Set(rule.days || []);
+        if (checked) set.add(day); else set.delete(day);
+        rule.days = Array.from(set);
+      };
+      window.addBasicLengthRule = function () {
+        ensureBasicPolicy().lengthRules.push({
+          id: uid('len'),
+          name: `长度规则 ${ensureBasicPolicy().lengthRules.length + 1}`,
+          enabled: true,
+          minTokens: '0',
+          minTokenUnit: '',
+          maxTokens: '50',
+          maxTokenUnit: '',
+          targetModel: M().MARKETPLACE_MODELS[0].key,
+          targetModelRef: { source: 'marketplace', modelKey: M().MARKETPLACE_MODELS[0].key },
+        });
+        renderBasicPolicy();
+      };
+      window.removeBasicLengthRule = function (index) {
+        ensureBasicPolicy().lengthRules.splice(index, 1);
+        renderBasicPolicy();
+      };
+      window.setBasicLengthRule = function (index, field, value) {
+        ensureBasicPolicy().lengthRules[index][field] = value;
+      };
+      window.setBasicLengthToken = function (index, bound, value, unit) {
+        const rule = ensureBasicPolicy().lengthRules[index];
+        const valueField = bound === 'min' ? 'minTokens' : 'maxTokens';
+        const unitField = bound === 'min' ? 'minTokenUnit' : 'maxTokenUnit';
+        rule[valueField] = value;
+        rule[unitField] = unit || '';
+      };
+      window.addCustomPolicyRule = function () {
+        ensureBasicPolicy().customRules.push({
+          id: uid('custom'),
+          name: '',
+          expression: '',
+          targetModel: M().MARKETPLACE_MODELS[0].key,
+          targetModelRef: { source: 'marketplace', modelKey: M().MARKETPLACE_MODELS[0].key },
+          enabled: true,
+        });
+        renderBasicPolicy();
+      };
+      window.removeCustomPolicyRule = function (index) {
+        ensureBasicPolicy().customRules.splice(index, 1);
+        renderBasicPolicy();
+      };
+      window.setCustomPolicyRule = function (index, field, value) {
+        ensureBasicPolicy().customRules[index][field] = value;
+      };
+      window.insertCustomTemplate = function (index, tpl) {
+        const rules = ensureBasicPolicy().customRules;
+        const rule = rules[index];
+        if (!rule) return;
+        rule.expression = tpl;
+        renderBasicPolicy();
+      };
+      window.openSyntaxDrawer = function () {
+        const overlay = document.getElementById('syntax-drawer-overlay');
+        const drawer = document.getElementById('syntax-drawer');
+        if (overlay) overlay.classList.remove('hidden');
+        if (drawer) drawer.classList.remove('translate-x-full');
+      };
+      window.closeSyntaxDrawer = function () {
+        const overlay = document.getElementById('syntax-drawer-overlay');
+        const drawer = document.getElementById('syntax-drawer');
+        if (overlay) overlay.classList.add('hidden');
+        if (drawer) drawer.classList.add('translate-x-full');
+      };
+
+      function renderSignalSections() {
+        const container = document.getElementById('signal-sections');
+        container.innerHTML = Object.keys(M().SIGNAL_META).map(type => signalSectionHTML(type)).join('');
+        Object.keys(M().SIGNAL_META).forEach(type => syncSigBody(type));
+      }
+
+      function syncSigBody(type) {
+        const body = document.getElementById(`body-sig-${type}`);
+        const icon = document.getElementById(`icon-sig-${type}`);
+        if (!body) return;
+        if (state.signalGroups[type].enabled) {
+          body.classList.add('open');
+          icon.style.transform = '';
+        } else {
+          body.classList.remove('open');
+          icon.style.transform = 'rotate(-90deg)';
+        }
+      }
+
+      function signalSectionHTML(type) {
+        const meta   = M().SIGNAL_META[type];
+        const group  = state.signalGroups[type];
+        const rCount = group.rules.length;
+        return `
+          <div class="border border-gray-200 rounded-lg overflow-visible" id="sig-section-${type}" data-anno-id="route-sig-${type}">
+            <div class="flex items-center justify-between px-4 py-3 bg-gray-50 cursor-pointer select-none rounded-t-lg"
+                 onclick="toggleSigSection('${type}')">
+              <div class="flex items-center gap-3 flex-wrap">
+                <label class="toggle-switch flex-shrink-0" onclick="event.stopPropagation()">
+                  <input type="checkbox" id="en-sig-${type}" ${group.enabled ? 'checked' : ''}
+                         onchange="onSignalToggle('${type}')">
+                  <span class="toggle-slider"></span>
+                </label>
+                <i class="${esc(meta.icon)} text-blue-500 text-sm w-4 text-center"></i>
+                <span class="font-medium text-sm text-gray-800">${esc(meta.title)}</span>
+                ${rCount > 0 ? `<span class="text-xs bg-blue-50 text-blue-600 border border-blue-100 rounded px-2 py-0.5">${rCount} 条规则</span>` : ''}
+                <span class="plugin-help-anchor inline-flex" onclick="event.stopPropagation()" tabindex="0">
+                  <i class="fa-solid fa-circle-question text-[13px] text-gray-400 hover:text-blue-500 cursor-help"></i>
+                  <span class="plugin-help-popover signal-type-help" role="tooltip">${esc(meta.desc)}</span>
+                </span>
+              </div>
+              <i class="fa-solid fa-chevron-down text-gray-400 text-xs transition-transform flex-shrink-0" id="icon-sig-${type}"></i>
+            </div>
+            <div class="plugin-body px-4 pb-4 pt-3 space-y-4" id="body-sig-${type}">
+              ${group.classifier ? classifierHTML(type, group) : ''}
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-semibold text-gray-700">信号规则</span>
+                  <button type="button" onclick="addSignalRule('${type}')"
+                          class="text-xs text-blue-600 hover:underline">
+                    <i class="fa-solid fa-plus mr-0.5"></i>添加规则
+                  </button>
+                </div>
+                <div class="space-y-3" id="rules-${type}">
+                  ${group.rules.map((rule, i) => ruleHTML(type, rule, i)).join('') ||
+                    '<div class="text-xs text-gray-400 border border-dashed border-gray-200 rounded p-3 text-center">暂无规则，点击「添加规则」</div>'}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function classifierHTML(type, group) {
+        const cls   = group.classifier;
+        if (!cls) return '';
+        const ready = M().READY_BADGE[cls.ready] || M().READY_BADGE.pending;
+        const FH = M().SIGNAL_FIELD_HELP.classifier;
+        const pvcs = M().pvcVolumesForCluster(state.clusterId);
+        const isOnline = cls.deployMode !== 'offline';
+        const modelPath = M().classifierModelPath(cls.pvcId, cls.modelKey);
+        const offlineUrl = M().OFFLINE_MODEL_DOWNLOAD_URL;
+        const modelHeading = (type === 'embeddings' || type === 'complexity') ? 'Embedding 模型' : 'Domain 分类模型';
+        const lockCls = isEditMode ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : 'bg-white';
+        const lockAttr = isEditMode ? 'disabled' : '';
+        const modelOpts = M().CLASSIFIER_MODELS[type].map(m =>
+          `<option value="${esc(m.key)}" ${m.key === cls.modelKey ? 'selected' : ''}>${esc(m.name)}</option>`
+        ).join('');
+        const pvcOpts = pvcs.map(p =>
+          `<option value="${esc(p.id)}" ${p.id === cls.pvcId ? 'selected' : ''}>${esc(p.label)}</option>`
+        ).join('') || '<option value="">当前集群暂无 PVC</option>';
+        const deployActions = isOnline ? '' : `
+                <div class="border border-amber-200 bg-amber-50 rounded p-3 text-xs text-amber-950 space-y-2">
+                  <div class="font-semibold text-amber-900">离线部署说明</div>
+                  <p>请从 Hugging Face 下载对应分类模型：</p>
+                  <a href="${esc(offlineUrl)}" target="_blank" rel="noopener noreferrer"
+                     class="text-blue-600 hover:underline break-all">${esc(offlineUrl)}</a>
+                  <p>下载完成后，请将模型文件放入所选 PVC 的 <code class="bg-white px-1 rounded">/models</code> 目录下（目标路径：<code class="bg-white px-1 rounded">${esc(modelPath)}</code>）。</p>
+                </div>
+                <div class="flex items-center gap-3">
+                  <button type="button" onclick="checkClassifier('${type}')"
+                          class="text-xs text-blue-600 hover:underline whitespace-nowrap">
+                    <i class="fa-solid fa-magnifying-glass mr-1"></i>检查模型（mock）
+                  </button>
+                  <span class="badge-phase ${esc(ready.cls)}">${esc(ready.label)}</span>
+                </div>
+              `;
+        return `
+          <div class="bg-slate-50 border border-slate-200 rounded p-3">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-gray-700">${modelHeading}</span>
+              ${isOnline ? `<span class="badge-phase ${esc(ready.cls)}">${esc(ready.label)}</span>` : ''}
+            </div>
+            <div class="space-y-3">
+              <div>
+                <label class="flex items-center text-xs text-gray-500 mb-1">${labelWithHelp('选择模型', FH.model)}</label>
+                <select onchange="setClassifier('${type}','modelKey',this.value)" ${lockAttr}
+                        class="w-full border border-gray-200 rounded px-2 py-1.5 text-sm focus:outline-none focus:border-blue-500 ${lockCls}">
+                  ${modelOpts}
+                </select>
+              </div>
+              <div>
+                <label class="flex items-center text-xs text-gray-500 mb-1">${labelWithHelp('部署方式', FH.deployMode)}</label>
+                <select onchange="setClassifier('${type}','deployMode',this.value)" ${lockAttr}
+                        class="w-full border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500 ${lockCls}">
+                  <option value="online" ${isOnline ? 'selected' : ''}>在线部署</option>
+                  <option value="offline" ${!isOnline ? 'selected' : ''}>离线部署</option>
+                </select>
+              </div>
+              <div>
+                <label class="flex items-center text-xs text-gray-500 mb-1">${labelWithHelp('PVC', FH.pvc)}</label>
+                <select onchange="setClassifier('${type}','pvcId',this.value)" ${lockAttr}
+                        class="w-full border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500 ${lockCls}"
+                        ${pvcs.length ? '' : 'disabled'}>
+                  ${pvcOpts}
+                </select>
+                <p class="text-[11px] text-gray-400 mt-1">模型路径：<code class="bg-white px-1 rounded text-[11px]">${esc(modelPath)}</code></p>
+              </div>
+              ${deployActions}
+            </div>
+          </div>
+        `;
+      }
+
+      function contextTokenParts(rule, bound) {
+        const valueField = bound === 'min' ? 'minTokens' : 'maxTokens';
+        const unitField = bound === 'min' ? 'minTokenUnit' : 'maxTokenUnit';
+        if (rule[unitField] !== undefined) {
+          return { value: rule[valueField] ?? '', unit: rule[unitField] || '' };
+        }
+        const raw = String(rule[valueField] || '').trim();
+        const m = raw.match(/^(\d+(?:\.\d+)?)([KM])?$/i);
+        if (m) return { value: m[1], unit: (m[2] || '').toUpperCase() };
+        return { value: raw, unit: '' };
+      }
+
+      function contextTokenFieldHTML(bound, rule, index) {
+        const parts = contextTokenParts(rule, bound);
+        const FH = M().SIGNAL_FIELD_HELP.context;
+        const label = bound === 'min' ? '最小 Token 数' : '最大 Token 数';
+        const help = bound === 'min' ? FH.minTokens : FH.maxTokens;
+        const valId = `ctx-${bound}-val-${index}`;
+        const unitId = `ctx-${bound}-unit-${index}`;
+        const placeholder = bound === 'min' ? '如 0、8' : '如 50、1024';
+        return `
+          <div>
+            <label class="flex items-center text-xs text-gray-500 mb-1">${labelWithHelp(label, help)}</label>
+            <div class="flex gap-2">
+              <input id="${valId}" value="${esc(parts.value)}" onchange="setContextToken('context',${index},'${bound}',this.value, document.getElementById('${unitId}').value)"
+                     placeholder="${placeholder}"
+                     class="min-w-0 flex-1 bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500">
+              <select id="${unitId}" onchange="setContextToken('context',${index},'${bound}', document.getElementById('${valId}').value, this.value)"
+                      class="w-16 bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500">
+                <option value="" ${!parts.unit ? 'selected' : ''}>—</option>
+                <option value="K" ${parts.unit === 'K' ? 'selected' : ''}>K</option>
+                <option value="M" ${parts.unit === 'M' ? 'selected' : ''}>M</option>
+              </select>
+            </div>
+          </div>
+        `;
+      }
+
+      function ruleHTML(type, rule, index) {
+        const FH = M().SIGNAL_FIELD_HELP;
+        let typeFields = '';
+        if (type === 'embeddings') {
+          const thrPct = Math.round((rule.threshold || 0.7) * 100);
+          typeFields = `
+            <div class="grid grid-cols-2 gap-3 mt-3">
+              <div>
+                <label class="flex items-center text-xs text-gray-500 mb-1">
+                  ${labelWithHelp('阈值（余弦相似度）', FH.embeddings.threshold)}
+                  <span class="text-blue-600 font-medium ml-1" id="emb-thr-${index}">${thrPct}%</span>
+                </label>
+                <input type="range" class="thresh" min="0" max="100" value="${thrPct}"
+                       oninput="setEmbThr('embeddings',${index},this.value)">
+              </div>
+              <div>
+                <label class="flex items-center text-xs text-gray-500 mb-1">${labelWithHelp('聚合方式', FH.embeddings.aggregation)}</label>
+                <select onchange="setRule('embeddings',${index},'aggregation',this.value)"
+                        class="w-full bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500">
+                  ${[
+                    { value: 'mean', label: '均值' },
+                    { value: 'max', label: '最大值' },
+                    { value: 'min', label: '最小值' },
+                  ].map(a =>
+                    `<option value="${a.value}" ${(rule.aggregation||'mean')===a.value?'selected':''}>${a.label}</option>`
+                  ).join('')}
+                </select>
+              </div>
+            </div>
+            <div class="mt-2">
+              <label class="flex items-center text-xs text-gray-500 mb-1">${labelWithHelp('候选语句（每行一条）', FH.embeddings.candidates)}</label>
+              <textarea rows="3" onchange="setRuleList('embeddings',${index},'candidates',this.value)"
+                        placeholder="每行一条示例语句"
+                        class="w-full bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500">${esc((rule.candidates||[]).join('\n'))}</textarea>
+            </div>
+          `;
+        } else if (type === 'domains') {
+          const chips = M().MMLU_CATEGORIES.map(cat => `
+            <label class="mmlu-chip">
+              <input type="checkbox" ${(rule.mmluCategories||[]).includes(cat.key) ? 'checked' : ''}
+                     onchange="toggleRuleMmlu('domains',${index},${JSON.stringify(cat.key)},this.checked)">${esc(cat.label)}
+            </label>`).join('');
+          typeFields = `
+            <div class="mt-2">
+              <label class="flex items-center text-xs text-gray-500 mb-1">${labelWithHelp('领域类目（多选）', FH.domains.mmluCategories)}</label>
+              <div class="mmlu-grid">${chips}</div>
+            </div>
+          `;
+        } else if (type === 'complexity') {
+          const thr = (rule.threshold || 0.1).toFixed(2);
+          typeFields = `
+            <div class="mt-3">
+              <label class="flex items-center text-xs text-gray-500 mb-1">
+                ${labelWithHelp('阈值', FH.complexity.threshold)}
+                <span class="text-blue-600 font-medium ml-1" id="cx-thr-${index}">${thr}</span>
+              </label>
+              <input type="range" class="thresh" min="0" max="0.5" step="0.01" value="${rule.threshold||0.1}"
+                     oninput="setCxThr('complexity',${index},this.value)">
+            </div>
+            <div class="grid grid-cols-2 gap-3 mt-2">
+              <div>
+                <label class="flex items-center text-xs text-gray-500 mb-1">${labelWithHelp('困难样本（每行一条）', FH.complexity.hard)}</label>
+                <textarea rows="3" onchange="setRuleList('complexity',${index},'hard',this.value)"
+                          placeholder="设计分布式系统"
+                          class="w-full bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500">${esc((rule.hard||[]).join('\n'))}</textarea>
+              </div>
+              <div>
+                <label class="flex items-center text-xs text-gray-500 mb-1">${labelWithHelp('简单样本（每行一条）', FH.complexity.easy)}</label>
+                <textarea rows="3" onchange="setRuleList('complexity',${index},'easy',this.value)"
+                          placeholder="打印 hello world"
+                          class="w-full bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500">${esc((rule.easy||[]).join('\n'))}</textarea>
+              </div>
+            </div>
+          `;
+        } else if (type === 'context') {
+          typeFields = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+              ${contextTokenFieldHTML('min', rule, index)}
+              ${contextTokenFieldHTML('max', rule, index)}
+            </div>
+          `;
+        }
+        return `
+          <div class="border border-gray-200 rounded bg-white p-3">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xs font-medium text-gray-800 truncate">${esc(rule.name)}</span>
+                <span class="text-[11px] text-gray-400 flex-shrink-0">${esc(M().signalRuleSummary(rule))}</span>
+              </div>
+              <button type="button" onclick="removeSignalRule('${type}',${index})"
+                      class="text-gray-300 hover:text-red-500 flex-shrink-0">
+                <i class="fa-solid fa-trash-can text-xs"></i>
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">规则名称</label>
+                <input value="${esc(rule.name)}" onchange="setRule('${type}',${index},'name',this.value)"
+                       placeholder="如 math"
+                       class="w-full bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500">
+              </div>
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">描述</label>
+                <input value="${esc(rule.description||'')}" onchange="setRule('${type}',${index},'description',this.value)"
+                       placeholder="选填说明"
+                       class="w-full bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500">
+              </div>
+            </div>
+            ${typeFields}
+          </div>
+        `;
+      }
+
+      /* --- Signal section event handlers --- */
+      window.toggleSigSection = function (type) {
+        const body = document.getElementById(`body-sig-${type}`);
+        const icon = document.getElementById(`icon-sig-${type}`);
+        const open = body.classList.contains('open');
+        body.classList.toggle('open', !open);
+        icon.style.transform = open ? 'rotate(-90deg)' : '';
+      };
+      window.onSignalToggle = function (type) {
+        const checked = document.getElementById(`en-sig-${type}`).checked;
+        state.signalGroups[type].enabled = checked;
+        syncSigBody(type);
+      };
+      window.setClassifier = function (type, field, value) {
+        if (isEditMode) return;
+        const g = state.signalGroups[type];
+        g.classifier[field] = value;
+        if (field === 'modelKey') {
+          const m = M().CLASSIFIER_MODELS[type].find(x => x.key === value);
+          if (m) { g.classifier.modelName = m.name; g.classifier.source = m.source; }
+        }
+        if (field === 'modelKey' || field === 'deployMode' || field === 'pvcId') {
+          g.classifier.ready = 'pending';
+        }
+        renderSignalSections();
+      };
+      window.deployClassifier = function (type) {
+        if (isEditMode) return;
+        const cls = state.signalGroups[type].classifier;
+        if (!cls.pvcId) { toast('请选择 PVC'); return; }
+        cls.ready = 'deploying';
+        renderSignalSections();
+        toast(`${M().SIGNAL_META[type].title} 分类模型在线部署中（mock）`);
+        setTimeout(() => { cls.ready = 'ready'; renderSignalSections(); }, 900);
+      };
+      window.checkClassifier = function (type) {
+        if (isEditMode) return;
+        const cls = state.signalGroups[type].classifier;
+        if (!cls.pvcId) { toast('请选择 PVC'); return; }
+        cls.ready = 'deploying';
+        renderSignalSections();
+        toast(`正在检查 ${M().classifierModelPath(cls.pvcId, cls.modelKey)}（mock）`);
+        setTimeout(() => { cls.ready = 'ready'; renderSignalSections(); }, 900);
+      };
+      window.addSignalRule = function (type) {
+        const idx  = state.signalGroups[type].rules.length + 1;
+        const base = { id: uid(type), type, name: `${type}_rule_${idx}`, description: '' };
+        if (type === 'embeddings')  Object.assign(base, { threshold: 0.7, aggregation: 'mean', candidates: [] });
+        if (type === 'domains')     Object.assign(base, { mmluCategories: [] });
+        if (type === 'complexity')  Object.assign(base, { threshold: 0.1, composerConditions: [], hard: [], easy: [] });
+        if (type === 'context')     Object.assign(base, { minTokens: '0', minTokenUnit: '', maxTokens: '8', maxTokenUnit: 'K' });
+        state.signalGroups[type].rules.push(base);
+        renderSignalSections();
+        renderDecisions();
+      };
+      window.removeSignalRule = function (type, index) {
+        state.signalGroups[type].rules.splice(index, 1);
+        renderSignalSections();
+        renderDecisions();
+      };
+      window.setContextToken = function (type, index, bound, value, unit) {
+        const rule = state.signalGroups[type].rules[index];
+        const prefix = bound === 'min' ? 'min' : 'max';
+        rule[`${prefix}Tokens`] = String(value).trim();
+        rule[`${prefix}TokenUnit`] = unit || '';
+      };
+      window.setRule = function (type, index, field, value) {
+        state.signalGroups[type].rules[index][field] = value;
+      };
+      window.setRuleList = function (type, index, field, value) {
+        state.signalGroups[type].rules[index][field] = value.split(/[\n,]/).map(s => s.trim()).filter(Boolean);
+      };
+      window.setEmbThr = function (type, index, v) {
+        state.signalGroups[type].rules[index].threshold = Number(v) / 100;
+        const el = document.getElementById(`emb-thr-${index}`);
+        if (el) el.textContent = `${Math.round(Number(v))}%`;
+      };
+      window.setCxThr = function (type, index, v) {
+        state.signalGroups[type].rules[index].threshold = Number(v);
+        const el = document.getElementById(`cx-thr-${index}`);
+        if (el) el.textContent = Number(v).toFixed(2);
+      };
+      window.toggleRuleMmlu = function (type, index, cat, checked) {
+        const rule = state.signalGroups[type].rules[index];
+        const set  = new Set(rule.mmluCategories || []);
+        if (checked) set.add(cat); else set.delete(cat);
+        rule.mmluCategories = Array.from(set);
+      };
+
+      /* ---------- Step 3: Decisions ---------- */
+      function signalNameOpts(type, selected) {
+        return (state.signalGroups[type] || {}).rules?.map(r =>
+          `<option value="${esc(r.name)}" ${r.name === selected ? 'selected' : ''}>${esc(r.name)}</option>`
+        ).join('') || '';
+      }
+      function modelOpts(source, selected) {
+        const list = source === 'custom' ? M().CUSTOM_MODELS : M().MARKETPLACE_MODELS;
+        return list.map(m => `<option value="${esc(m.key)}" ${m.key === selected ? 'selected' : ''}>${esc(m.name)}</option>`).join('');
+      }
+
+      function renderDecisions() {
+        const box = document.getElementById('decisions-container');
+        if (!box) return;
+        state.decisions.forEach(ensureSingleModelRef);
+        const sorted = state.decisions.slice().sort((a, b) => {
+          const pa = a.fixed ? -1 : (Number(a.priority) || 0);
+          const pb = b.fixed ? -1 : (Number(b.priority) || 0);
+          return pb - pa;
+        });
+        box.innerHTML = sorted.map(dec => {
+          const ri = state.decisions.indexOf(dec);
+          return decisionHTML(dec, ri);
+        }).join('');
+      }
+
+      function decisionHTML(dec, di) {
+        ensureSingleModelRef(dec);
+        const conditions = dec.conditions || [];
+        const modelRefs  = dec.modelRefs  || [];
+        const expanded   = dec.expanded !== false;
+        const bodyId     = `body-dec-${di}`;
+        const iconId     = `icon-dec-${di}`;
+
+        if (dec.fixed) {
+          return `
+          <div class="border border-gray-200 rounded-lg bg-white overflow-hidden" data-anno-id="route-decision-${di}">
+            <div class="px-4 py-3 bg-gray-50 border-b border-gray-100 flex items-center gap-2">
+              <span class="text-sm font-semibold text-gray-800">${esc(dec.name)}</span>
+              <span class="badge-phase bg-amber-100 text-amber-700">固定兜底</span>
+            </div>
+            <div class="p-4">
+              <div>
+                <div class="flex items-center gap-1 mb-2">
+                  <span class="text-xs font-semibold text-gray-700">Model References（目标模型）</span>
+                  <span class="plugin-help-anchor">
+                    <i class="fa-solid fa-circle-question text-[13px] text-gray-400 hover:text-blue-500 cursor-help"></i>
+                    <span class="plugin-help-popover">未命中任何决策时路由到此模型。</span>
+                  </span>
+                </div>
+                ${modelRefHTML(di, 0, modelRefs[0])}
+              </div>
+            </div>
+          </div>`;
+        }
+
+        return `
+          <div class="border border-gray-200 rounded-lg bg-white overflow-hidden" data-anno-id="route-decision-${di}">
+            <div class="px-4 py-3 bg-gray-50 border-b border-gray-100 flex items-center justify-between cursor-pointer"
+                 onclick="toggleDecision(${di})">
+              <div class="flex items-center gap-2">
+                <i id="${iconId}" class="fa-solid fa-chevron-${expanded ? 'down' : 'right'} text-gray-400 text-xs w-3"></i>
+                <span class="text-sm font-semibold text-gray-800">${esc(dec.name)}</span>
+                ${dec.priority !== '' && dec.priority != null ? `<span class="text-xs text-gray-400">优先级 P${dec.priority}</span>` : ''}
+              </div>
+              <button type="button" onclick="event.stopPropagation(); removeDecision(${di})"
+                      class="text-gray-300 hover:text-red-500"><i class="fa-solid fa-trash-can text-sm"></i></button>
+            </div>
+
+            <div class="plugin-body ${expanded ? 'open' : ''} p-4 space-y-4" id="${bodyId}">
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-gray-700 mb-1">决策名称</label>
+                  <input value="${esc(dec.name)}"
+                         onchange="setDecision(${di},'name',this.value)" placeholder="decision_name"
+                         class="w-full bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-sm focus:outline-none focus:border-blue-500">
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-gray-700 mb-1 flex items-center gap-1">
+                    优先级 (Priority)
+                    <span class="plugin-help-anchor">
+                      <i class="fa-solid fa-circle-question text-[13px] text-gray-400 hover:text-blue-500 cursor-help"></i>
+                      <span class="plugin-help-popover">数字越大优先级越高。系统按优先级从高到低依次匹配，第一个满足条件的决策被执行。取值范围 1–100；fallback 固定为 0。</span>
+                    </span>
+                  </label>
+                  <input type="number" min="1" max="100" value="${dec.priority === '' || dec.priority == null ? '' : dec.priority}"
+                         onchange="setDecision(${di},'priority',this.value === '' ? '' : Number(this.value))" placeholder="1–100"
+                         class="w-full bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-sm focus:outline-none focus:border-blue-500">
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-gray-700 mb-1 flex items-center gap-1">
+                    条件关系 (Operator)
+                    <span class="plugin-help-anchor">
+                      <i class="fa-solid fa-circle-question text-[13px] text-gray-400 hover:text-blue-500 cursor-help"></i>
+                      <span class="plugin-help-popover">AND：下方所有 Conditions 同时满足时触发。OR：任意一个 Condition 满足时触发。NOT：所有 Conditions 均不满足时触发。</span>
+                    </span>
+                  </label>
+                  <select onchange="setDecision(${di},'operator',this.value)"
+                          class="w-full bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-sm focus:outline-none focus:border-blue-500">
+                    ${['AND','OR','NOT'].map(op => `<option value="${op}" ${dec.operator===op?'selected':''}>${op}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="md:col-span-3">
+                  <label class="block text-xs font-medium text-gray-700 mb-1">描述</label>
+                  <textarea rows="2" onchange="setDecision(${di},'description',this.value)"
+                            placeholder="描述此决策的路由意图…"
+                            class="w-full bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-sm focus:outline-none focus:border-blue-500">${esc(dec.description||'')}</textarea>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <div class="flex items-center gap-1">
+                    <span class="text-xs font-semibold text-gray-700">Conditions（信号条件）</span>
+                    <span class="plugin-help-anchor">
+                      <i class="fa-solid fa-circle-question text-[13px] text-gray-400 hover:text-blue-500 cursor-help"></i>
+                      <span class="plugin-help-popover">选择此决策依赖的信号类型和规则名。系统根据上方「条件关系」对多个条件进行组合判断。</span>
+                    </span>
+                  </div>
+                  <button type="button" onclick="addCondition(${di})" class="text-xs text-blue-600 hover:underline"><i class="fa-solid fa-plus mr-0.5"></i>添加条件</button>
+                </div>
+                <div class="space-y-2">
+                  ${conditions.map((c, ci) => conditionHTML(di, ci, c, false)).join('') ||
+                    '<div class="text-xs text-gray-400 italic">暂无条件，请添加至少一条信号条件。</div>'}
+                </div>
+              </div>
+
+              <div>
+                <div class="flex items-center gap-1 mb-2">
+                  <span class="text-xs font-semibold text-gray-700">Model References（目标模型）</span>
+                  <span class="plugin-help-anchor">
+                    <i class="fa-solid fa-circle-question text-[13px] text-gray-400 hover:text-blue-500 cursor-help"></i>
+                    <span class="plugin-help-popover">命中此决策时路由到指定模型，每条决策仅支持配置一个目标模型。</span>
+                  </span>
+                </div>
+                ${modelRefHTML(di, 0, modelRefs[0])}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      const COMPLEXITY_LEVELS = [
+        { key: 'hard', label: '困难' },
+        { key: 'medium', label: '中等' },
+        { key: 'easy', label: '简单' },
+      ];
+
+      function conditionHTML(di, ci, c, fixed) {
+        const typeOpts = Object.keys(M().SIGNAL_META).map(type => {
+          const meta = M().SIGNAL_META[type];
+          return `<option value="${type}" ${c.type===type?'selected':''}>${esc(meta.title)}</option>`;
+        }).join('');
+        const isComplexity = c.type === 'complexity';
+        const complexityCol = isComplexity ? `
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-0.5">复杂度</label>
+              <select onchange="setCondition(${di},${ci},'complexityLevel',this.value)" ${fixed?'disabled':''}
+                      class="w-full bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500 disabled:text-gray-400 disabled:bg-gray-100">
+                <option value="">— 选择 —</option>
+                ${COMPLEXITY_LEVELS.map(item => `<option value="${item.key}" ${c.complexityLevel===item.key?'selected':''}>${item.label}</option>`).join('')}
+              </select>
+            </div>
+          ` : '';
+        const gridCols = isComplexity ? '140px 1fr 120px 28px' : '160px 1fr 28px';
+        return `
+          <div class="grid gap-2 items-end" style="grid-template-columns:${gridCols}">
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-0.5">信号类型</label>
+              <select onchange="setCondition(${di},${ci},'type',this.value)" ${fixed?'disabled':''}
+                      class="w-full bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500 disabled:text-gray-400 disabled:bg-gray-100">
+                ${typeOpts}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-0.5">规则名称</label>
+              <select onchange="setCondition(${di},${ci},'name',this.value)" ${fixed?'disabled':''}
+                      class="w-full bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500 disabled:text-gray-400 disabled:bg-gray-100">
+                <option value="">— 选择规则 —</option>
+                ${signalNameOpts(c.type, c.name)}
+              </select>
+            </div>
+            ${complexityCol}
+            ${fixed ? '<span></span>' : `<button type="button" onclick="removeCondition(${di},${ci})" class="text-gray-300 hover:text-red-500 pb-1"><i class="fa-solid fa-xmark text-sm"></i></button>`}
+          </div>
+        `;
+      }
+
+      function modelRefHTML(di, ri, ref) {
+        return `
+          <div class="grid gap-2 items-end" style="grid-template-columns:140px 1fr">
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-0.5">来源</label>
+              <select onchange="setModelRef(${di},${ri},'source',this.value)"
+                      class="w-full bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500">
+                <option value="marketplace" ${ref.source==='marketplace'?'selected':''}>MaaS 模型</option>
+                <option value="custom"      ${ref.source==='custom'?'selected':''}>自部署模型</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-0.5">模型</label>
+              <select onchange="setModelRef(${di},${ri},'modelKey',this.value)"
+                      class="w-full bg-gray-50 border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-blue-500">
+                ${modelOpts(ref.source, ref.modelKey)}
+              </select>
+            </div>
+          </div>
+        `;
+      }
+
+      /* --- Decision event handlers --- */
+      window.toggleDecision = function (i) {
+        const dec = state.decisions[i];
+        if (!dec || dec.fixed) return;
+        dec.expanded = dec.expanded === false;
+        renderDecisions();
+      };
+      window.addDecision = function () {
+        const first = M().allSignals(state)[0] || { type: 'embeddings', name: '' };
+        state.decisions.splice(state.decisions.findIndex(d => d.fixed), 0, {
+          id: uid('dec'), name: `decision_${state.decisions.length}`, description: '',
+          priority: '', operator: 'AND', expanded: true,
+          conditions: [{ type: first.type, name: first.name || '' }],
+          modelRefs: [{ source: 'marketplace', modelKey: M().MARKETPLACE_MODELS[0].key }],
+        });
+        renderDecisions();
+      };
+      window.removeDecision = function (i) { state.decisions.splice(i, 1); renderDecisions(); };
+      window.setDecision    = function (i, f, v) {
+        state.decisions[i][f] = v;
+        if (f !== 'name' && f !== 'description') renderDecisions();
+      };
+      window.addCondition   = function (di) {
+        const first = M().allSignals(state)[0] || { type: 'embeddings', name: '' };
+        state.decisions[di].conditions.push({ type: first.type, name: first.name || '' });
+        renderDecisions();
+      };
+      window.removeCondition = function (di, ci) { state.decisions[di].conditions.splice(ci, 1); renderDecisions(); };
+      window.setCondition   = function (di, ci, f, v) {
+        const cond = state.decisions[di].conditions[ci];
+        cond[f] = v;
+        if (f === 'type') {
+          const first = (state.signalGroups[v]?.rules || [])[0];
+          cond.name = first ? first.name : '';
+          if (v === 'complexity') cond.complexityLevel = cond.complexityLevel || '';
+          else delete cond.complexityLevel;
+        }
+        renderDecisions();
+      };
+      window.setModelRef  = function (di, ri, f, v) {
+        ensureSingleModelRef(state.decisions[di]);
+        const ref = state.decisions[di].modelRefs[0];
+        ref[f] = v;
+        if (f === 'source') ref.modelKey = (v === 'custom' ? M().CUSTOM_MODELS : M().MARKETPLACE_MODELS)[0].key;
+        renderDecisions();
+      };
+
+      window.submitForm = function () {
+        if (!state.clusterId) { toast('请选择集群'); return; }
+        if (isBasicMode()) {
+          const policy = ensureBasicPolicy();
+          if (!totalBasicRuleCount(policy)) {
+            toast('请至少配置一条基础策略规则');
+            return;
+          }
+          if (!policy.fallbackModel) { toast('请选择兜底模型'); return; }
+        } else {
+          const hasSig = Object.values(state.signalGroups).some(g => g.enabled);
+          if (!hasSig) { toast('请至少启用一种信号类型'); return; }
+          if (!state.decisions.some(d => d.fixed)) { toast('必须保留 fallback 决策'); return; }
+        }
+        toast('已保存智能路由配置（mock）');
+        setTimeout(() => { window.location.href = '/admin/ai-gateway/v1/pools.html'; }, 800);
+      };
+
+      /* ---------- Boot ---------- */
+      function render() {
+        const id    = M().getQueryParam('id');
+        const route = id ? M().findRoute(id) : null;
+        if (route) {
+          isEditMode = true;
+          state = JSON.parse(JSON.stringify(route));
+          state.strategyMode = state.strategyMode || 'advanced';
+          if (!state.basicPolicy) state.basicPolicy = emptyBasicPolicy();
+          Object.keys(M().SIGNAL_META).forEach(type => {
+            if (!state.signalGroups[type]) state.signalGroups[type] = emptyGroup(type);
+          });
+          // Backfill enabled field for existing routes
+          Object.keys(state.signalGroups).forEach(type => {
+            if (state.signalGroups[type].enabled === undefined) {
+              state.signalGroups[type].enabled = state.signalGroups[type].rules.length > 0;
+            }
+            if (state.signalGroups[type].classifier) {
+              state.signalGroups[type].classifier = M().migrateClassifier(state.signalGroups[type].classifier, state.clusterId);
+            }
+          });
+          if (!state.workspaceId && M().WORKSPACES[0]) {
+            state.workspaceId = M().WORKSPACES[0].id;
+            state.workspaceName = M().WORKSPACES[0].name;
+          }
+          state.decisions.forEach(d => { if (d.expanded === undefined && !d.fixed) d.expanded = false; });
+          document.getElementById('form-title').textContent = `编辑：${route.clusterName} / auto`;
+          document.title = '编辑智能路由 · Hydra UI Demo';
+        } else {
+          isEditMode = false;
+          state = defaultRoute();
+        }
+        updateStep2Hint();
+        updateStep3Header();
+        showStep(1);
+        renderBasic();
+      }
+
+      function scheduleBoot() {
+        if (window.HydraAIGatewayV1) { render(); return; }
+        let tries = 0;
+        const t = setInterval(() => {
+          if (window.HydraAIGatewayV1) { clearInterval(t); render(); return; }
+          if (++tries > 40) clearInterval(t);
+        }, 25);
+      }
+
+      if (!window.__hydraPageAIGCreateV1) {
+        window.__hydraPageAIGCreateV1 = true;
+        document.addEventListener('shell:mounted', scheduleBoot);
+        document.addEventListener('shell:content-swapped', scheduleBoot);
+      }
+      scheduleBoot();
+    })();
+  </script>
+</body>
+</html>

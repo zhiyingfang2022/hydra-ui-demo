@@ -12,7 +12,7 @@
 (function () {
   const STORAGE_MODE_KEY = 'hydraDemo.mode';
   const STORAGE_USER_MODE_KEY = 'hydraDemo.userMode';
-  const MENU_CACHE_KEY = 'hydraDemo.menuCache';
+  const MENU_CACHE_KEY = 'hydraDemo.menuCache.v9';
   const MENU_URL = '/assets/layout/menu.json';
 
   const script = document.currentScript
@@ -90,7 +90,7 @@
     } catch (_) { /* ignore */ }
 
     try {
-      const resp = await fetch(MENU_URL);
+      const resp = await fetch(`${MENU_URL}?v=9`, { cache: 'no-store' });
       if (!resp.ok) return null;
       menuDataCache = await resp.json();
       try {
@@ -262,10 +262,7 @@
   }
 
   async function fetchPageDocument(url) {
-    if (pageHtmlCache.has(url)) {
-      return new DOMParser().parseFromString(pageHtmlCache.get(url), 'text/html');
-    }
-    const resp = await fetch(url);
+    const resp = await fetch(url, { cache: 'no-store' });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const html = await resp.text();
     pageHtmlCache.set(url, html);
@@ -292,6 +289,8 @@
   }
 
   async function runPageScripts(doc) {
+    await loadPageStylesheets(doc);
+
     const scripts = [
       ...doc.head.querySelectorAll('script'),
       ...doc.body.querySelectorAll('script'),
@@ -316,6 +315,27 @@
       }
     }
 
+  }
+
+  async function loadPageStylesheets(doc) {
+    const links = doc.head.querySelectorAll('link[rel="stylesheet"]');
+    const promises = [];
+    for (const link of links) {
+      const href = link.getAttribute('href');
+      if (!href) continue;
+      if (href.includes('shell.css') || href.includes('annotation.css')) continue;
+      if (href.includes('cdnjs.cloudflare.com')) continue;
+      if (document.querySelector(`link[href="${href}"]`)) continue;
+      promises.push(new Promise((resolve) => {
+        const el = document.createElement('link');
+        el.rel = 'stylesheet';
+        el.href = href;
+        el.onload = resolve;
+        el.onerror = resolve;
+        document.head.appendChild(el);
+      }));
+    }
+    if (promises.length) await Promise.all(promises);
   }
 
   function pushShellHistory(href, normalized, mode) {
@@ -569,7 +589,7 @@
 
     const isActive = item.id === state.active;
     const isLanding = !!item.landing;
-    const clickable = !!item.href && (item.isNew || isLanding);
+    const clickable = !!item.href && (item.isNew || item.isDraft || isLanding);
 
     if (isActive) a.classList.add('active');
 
@@ -583,7 +603,11 @@
       a.addEventListener('click', (e) => e.preventDefault());
     }
 
-    if (item.isNew) {
+    if (item.isDraft) {
+      const badge = el('span', 'shell-menu-badge draft');
+      badge.textContent = '草稿';
+      a.appendChild(badge);
+    } else if (item.isNew) {
       const badge = el('span', 'shell-menu-badge');
       badge.textContent = '新';
       a.appendChild(badge);

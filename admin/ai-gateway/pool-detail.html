@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智能路由详情</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/assets/layout/shell.css">
+  <link rel="stylesheet" href="/assets/annotation/annotation.css">
+  <link rel="stylesheet" href="/admin/security/security.css">
+  <link rel="stylesheet" href="/assets/ai-gateway/ai-gateway.css">
+  <script defer src="/assets/layout/shell.js"
+          data-app="admin"
+          data-active="AdminAIGatewayPoolsV2"
+          data-page-title="智能路由详情"></script>
+  <script defer src="/admin/ai-gateway/data.js"></script>
+  <script defer src="/assets/annotation/annotation.js"></script>
+</head>
+<body>
+  <div id="page-content" class="p-6">
+    <div class="flex items-center gap-2 text-sm text-gray-500 mb-4">
+      <a href="/admin/ai-gateway/pools.html" class="hover:text-blue-600">智能路由</a>
+      <i class="fa-solid fa-chevron-right text-xs"></i>
+      <span class="text-gray-800 font-medium" id="detail-title">—</span>
+    </div>
+
+    <div class="max-w-6xl space-y-6">
+      <div class="bg-white rounded border border-gray-200 shadow-sm p-6" data-anno-id="detail-basic">
+        <div class="flex items-start justify-between mb-4">
+          <h2 class="text-base font-bold text-gray-800 flex items-center gap-2">
+            <i class="fa-solid fa-circle-info text-blue-500 text-sm"></i> 基本信息
+          </h2>
+          <a id="detail-edit-btn" href="#" class="text-blue-600 hover:underline text-sm">
+            <i class="fa-solid fa-pen-to-square text-xs mr-1"></i>编辑
+          </a>
+        </div>
+        <dl class="grid grid-cols-2 md:grid-cols-4 gap-x-12 gap-y-4 text-sm">
+          <div>
+            <dt class="text-gray-400 text-xs mb-1">工作空间</dt>
+            <dd id="d-workspace" class="text-gray-800 font-medium">—</dd>
+          </div>
+          <div>
+            <dt class="text-gray-400 text-xs mb-1">集群</dt>
+            <dd id="d-cluster" class="text-gray-800 font-medium">—</dd>
+          </div>
+          <div>
+            <dt class="text-gray-400 text-xs mb-1">对外模型名</dt>
+            <dd><code id="d-model" class="bg-gray-100 px-1.5 py-0.5 rounded text-xs text-gray-700">auto</code></dd>
+          </div>
+          <div>
+            <dt class="text-gray-400 text-xs mb-1">状态</dt>
+            <dd><span id="d-status" class="badge-phase">—</span></dd>
+          </div>
+          <div>
+            <dt class="text-gray-400 text-xs mb-1">最近更新</dt>
+            <dd id="d-updated" class="text-gray-600">—</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="bg-white rounded border border-gray-200 shadow-sm" data-anno-id="detail-signals">
+        <div class="px-6 pt-6 pb-3">
+          <h2 class="text-base font-bold text-gray-800 flex items-center gap-2">
+            <i class="fa-solid fa-diagram-project text-blue-500 text-sm"></i> Signal 配置
+          </h2>
+          <p class="text-xs text-gray-400 mt-1">三类信号各自维护分类模型，每类下面可配置多条规则。</p>
+        </div>
+        <div id="d-signal-groups" class="grid grid-cols-1 lg:grid-cols-3 gap-4 px-6 pb-6"></div>
+      </div>
+
+      <div class="bg-white rounded border border-gray-200 shadow-sm" data-anno-id="detail-decisions">
+        <div class="px-6 pt-6 pb-3">
+          <h2 class="text-base font-bold text-gray-800 flex items-center gap-2">
+            <i class="fa-solid fa-code-branch text-blue-500 text-sm"></i> Decision 配置
+          </h2>
+          <p class="text-xs text-gray-400 mt-1">按 priority 从高到低匹配；conditions 引用 Signal，model references 指向广场或自定义模型。</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-gray-50 text-xs text-gray-600 border-y border-gray-200">
+                <th class="py-3 px-6 font-semibold">Decision</th>
+                <th class="py-3 px-6 font-semibold">Priority</th>
+                <th class="py-3 px-6 font-semibold">Operator</th>
+                <th class="py-3 px-6 font-semibold">Conditions</th>
+                <th class="py-3 px-6 font-semibold">Model References</th>
+              </tr>
+            </thead>
+            <tbody id="d-decisions-body" class="text-gray-700"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bg-white rounded border border-gray-200 shadow-sm">
+        <div class="px-6 py-4 border-b border-gray-100">
+          <h2 class="text-base font-bold text-gray-800 flex items-center gap-2">
+            <i class="fa-solid fa-clock-rotate-left text-blue-500 text-sm"></i> 最近调用（Signal → Decision → Model）
+          </h2>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="bg-gray-50 text-xs text-gray-600 border-b border-gray-200">
+                <th class="py-3 px-6 font-semibold">时间</th>
+                <th class="py-3 px-6 font-semibold">Prompt 摘要</th>
+                <th class="py-3 px-6 font-semibold">Matched Signals</th>
+                <th class="py-3 px-6 font-semibold">Decision</th>
+                <th class="py-3 px-6 font-semibold">Selected Model</th>
+                <th class="py-3 px-6 font-semibold">原因</th>
+                <th class="py-3 px-6 font-semibold">状态</th>
+              </tr>
+            </thead>
+            <tbody id="d-records-body" class="text-gray-700"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-3 pb-6">
+        <a href="/admin/ai-gateway/pools.html"
+           class="px-5 py-2 border border-gray-300 rounded text-gray-700 hover:bg-gray-50 text-sm">返回列表</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      function render() {
+        const M = window.HydraAIGatewayV2;
+        if (!M) return;
+        const id = M.getQueryParam('id');
+        const route = id ? M.findRoute(id) : (M.ROUTES[0] || null);
+        if (!route) {
+          document.getElementById('detail-title').textContent = '未找到路由';
+          return;
+        }
+
+        document.getElementById('detail-title').textContent = `${M.workspaceLabel(route)} / ${route.clusterName} / auto`;
+        document.getElementById('d-workspace').textContent = route.workspaceName || M.workspaceLabel(route);
+        document.getElementById('d-cluster').textContent = route.clusterName;
+        document.getElementById('d-model').textContent = route.externalModel;
+        document.getElementById('d-updated').textContent = route.updatedAt || '—';
+        const statusInfo = M.STATUS_BADGE[route.status] || M.STATUS_BADGE.disabled;
+        const statusEl = document.getElementById('d-status');
+        statusEl.className = `badge-phase ${statusInfo.cls}`;
+        statusEl.textContent = statusInfo.label;
+        document.getElementById('detail-edit-btn').href = `/admin/ai-gateway/pool-create.html?id=${encodeURIComponent(route.id)}`;
+
+        renderSignals(M, route);
+        renderDecisions(M, route);
+        renderRecords(M, route);
+      }
+
+      function renderSignals(M, route) {
+        const box = document.getElementById('d-signal-groups');
+        box.innerHTML = Object.keys(M.SIGNAL_META).map(type => {
+          const meta = M.SIGNAL_META[type];
+          const group = route.signalGroups[type];
+          const ready = M.READY_BADGE[group.classifier.ready] || M.READY_BADGE.pending;
+          const rules = group.rules || [];
+          return `
+            <div class="signal-card">
+              <div class="signal-card-head">
+                <i class="${meta.icon} text-blue-500"></i>
+                <div>
+                  <div class="text-sm font-semibold text-gray-800">${meta.title}</div>
+                  <div class="text-[11px] text-gray-400">${rules.length} rules</div>
+                </div>
+              </div>
+              <div class="signal-card-body">
+                <div class="text-xs text-gray-500 mb-2">分类模型</div>
+                <div class="border border-gray-200 rounded p-3 mb-3">
+                  <div class="text-sm text-gray-800">${M.escapeHtml(group.classifier.modelName)}</div>
+                  <div class="mt-1"><span class="badge-phase ${ready.cls}">${ready.label}</span></div>
+                  <div class="text-[11px] text-gray-400 mt-1">${group.classifier.prepareMode === 'pvc' ? M.escapeHtml(group.classifier.pvcPath || '未填写 PVC') : `${group.classifier.deployMode} deploy`}</div>
+                </div>
+                <div class="space-y-2">
+                  ${rules.map(rule => `
+                    <div class="border border-gray-100 rounded p-2">
+                      <div class="text-xs font-medium text-gray-800">${M.escapeHtml(rule.name)}</div>
+                      <div class="text-[11px] text-gray-400">${M.escapeHtml(M.signalRuleSummary(rule))}</div>
+                    </div>
+                  `).join('') || '<div class="text-xs text-gray-400 border border-dashed border-gray-200 rounded p-3 text-center">暂无规则</div>'}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderDecisions(M, route) {
+        const rows = (route.decisions || []).slice().sort((a, b) => b.priority - a.priority);
+        document.getElementById('d-decisions-body').innerHTML = rows.map(decision => {
+          const models = (decision.modelRefs || []).map(ref =>
+            `<div><code class="bg-gray-100 px-1.5 py-0.5 rounded text-xs text-gray-600">${M.escapeHtml(ref.modelKey)}</code><span class="text-xs text-gray-400 ml-1">×${ref.weight}${ref.useReasoning ? ` · ${M.escapeHtml(ref.reasoningEffort)}` : ''}</span></div>`
+          ).join('');
+          return `
+            <tr class="border-b border-gray-100 hover:bg-gray-50">
+              <td class="py-3 px-6">
+                <div class="font-medium text-gray-800">${M.escapeHtml(decision.name)} ${decision.fixed ? '<span class="badge-phase bg-amber-100 text-amber-700">fallback</span>' : ''}</div>
+                <div class="text-xs text-gray-400 mt-0.5">${M.escapeHtml(decision.description || '—')}</div>
+              </td>
+              <td class="py-3 px-6"><span class="badge-phase bg-gray-100 text-gray-600">P${decision.priority}</span></td>
+              <td class="py-3 px-6 text-gray-600">${M.escapeHtml(decision.operator)}</td>
+              <td class="py-3 px-6 text-gray-600">${M.escapeHtml(M.conditionText(decision))}</td>
+              <td class="py-3 px-6">${models}</td>
+            </tr>
+          `;
+        }).join('') || '<tr><td colspan="5" class="py-8 px-6 text-center text-gray-400 text-sm">暂无决策</td></tr>';
+      }
+
+      function renderRecords(M, route) {
+        const rows = M.RECORDS.filter(item => item.routeId === route.id);
+        const body = document.getElementById('d-records-body');
+        if (!rows.length) {
+          body.innerHTML = '<tr><td colspan="7" class="py-8 px-6 text-center text-gray-400 text-sm">暂无调用记录</td></tr>';
+          return;
+        }
+        body.innerHTML = rows.map(record => {
+          const s = M.RECORD_STATUS[record.status] || { cls: 'text-gray-500', label: record.status };
+          return `
+            <tr class="border-b border-gray-100 hover:bg-gray-50">
+              <td class="py-3 px-6 text-gray-500 whitespace-nowrap">${M.escapeHtml(record.time)}</td>
+              <td class="py-3 px-6 text-gray-600 max-w-xs">${M.escapeHtml(record.prompt)}</td>
+              <td class="py-3 px-6">${(record.matchedSignals || []).map(sig => `<span class="chip">${M.escapeHtml(sig)}</span>`).join(' ') || '—'}</td>
+              <td class="py-3 px-6"><span class="badge-phase bg-blue-100 text-blue-700">${M.escapeHtml(record.decisionName)} P${record.priority}</span></td>
+              <td class="py-3 px-6"><code class="bg-gray-100 px-1.5 py-0.5 rounded text-xs text-gray-600">${M.escapeHtml(record.selectedModel)}</code></td>
+              <td class="py-3 px-6 text-gray-500 text-xs max-w-xs">${M.escapeHtml(record.reason)}</td>
+              <td class="py-3 px-6"><span class="${s.cls} font-medium">${s.label}</span></td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function scheduleBoot() {
+        if (window.HydraAIGatewayV2) { render(); return; }
+        let tries = 0;
+        const timer = setInterval(() => {
+          tries += 1;
+          if (window.HydraAIGatewayV2) { clearInterval(timer); render(); return; }
+          if (tries > 40) clearInterval(timer);
+        }, 25);
+      }
+      if (!window.__hydraPageAIGDetailV2) {
+        window.__hydraPageAIGDetailV2 = true;
+        document.addEventListener('shell:mounted', scheduleBoot);
+        document.addEventListener('shell:content-swapped', scheduleBoot);
+      }
+      scheduleBoot();
+    })();
+  </script>
+</body>
+</html>

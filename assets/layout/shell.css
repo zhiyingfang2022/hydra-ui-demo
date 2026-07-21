@@ -220,6 +220,11 @@ body.shell-body {
   font-weight: 600;
   letter-spacing: 0.02em;
 }
+.shell-menu-badge.draft {
+  background: #f3f4f6;
+  color: #6b7280;
+  border: 1px solid #e5e7eb;
+}
 .shell-menu-item.disabled .shell-menu-badge { display: none; }
 
 /* 已上线 tooltip（hover 时浮出） */

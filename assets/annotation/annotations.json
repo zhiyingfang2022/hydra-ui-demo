@@ -102,5 +102,340 @@
         "可用性"
       ]
     }
+  ],
+  "/admin/ai-gateway/pools.html": [
+    {
+      "id": "AG-01",
+      "anchorType": "selector",
+      "target": "[data-anno-id='route-list-title']",
+      "title": "集群级智能路由",
+      "spec": "每个集群独立维护一条 model=auto 智能路由。列表展示多个集群路由，并汇总每条路由的 Signals、Decisions、分类模型和服务健康状态。",
+      "placement": "right",
+      "types": [
+        "信息架构"
+      ]
+    },
+    {
+      "id": "AG-02",
+      "anchorType": "selector",
+      "target": "[data-anno-id='route-create-btn']",
+      "title": "新建集群路由",
+      "spec": "进入创建页后先选择工作空间与集群，model 固定为 auto；然后分三步完成基本信息、Signal 配置和 Decision 配置。",
+      "placement": "left",
+      "types": [
+        "交互"
+      ]
+    }
+  ],
+  "/admin/ai-gateway/pool-create.html": [
+    {
+      "id": "AG-03",
+      "anchorType": "selector",
+      "target": "[data-anno-id='route-workspace']",
+      "title": "选择工作空间",
+      "spec": "智能路由归属的工作空间，决定可见范围与 API Key 鉴权上下文；同一工作空间下可配置多个集群的 auto 路由。",
+      "placement": "right",
+      "types": [
+        "业务规则"
+      ]
+    },
+    {
+      "id": "AG-03b",
+      "anchorType": "selector",
+      "target": "[data-anno-id='route-cluster']",
+      "title": "选择集群",
+      "spec": "智能路由按集群隔离；每个集群一条 auto 路由，不同集群可使用不同信号规则、决策优先级与目标模型。",
+      "placement": "right",
+      "types": [
+        "业务规则"
+      ]
+    },
+    {
+      "id": "AG-04",
+      "anchorType": "selector",
+      "target": "[data-anno-id='route-steps']",
+      "title": "两步配置",
+      "spec": "第一步配置 Signals，第二步配置 Decisions。Signals 负责提取请求特征，Decisions 负责按 priority 组合条件并选择目标模型。",
+      "placement": "right",
+      "types": [
+        "交互"
+      ]
+    },
+    {
+      "id": "AG-05",
+      "anchorType": "selector",
+      "target": "[data-anno-id='route-signals']",
+      "title": "Signal 配置",
+      "spec": "本次支持 Embeddings、Domains、Complexity、Context。前三类有分类模型配置；Context 按 token 数区间添加规则（数值 + K/M 单位），字段参考真实环境 Add Signal。",
+      "placement": "left",
+      "types": [
+        "业务规则"
+      ]
+    },
+    {
+      "id": "AG-06",
+      "anchorType": "selector",
+      "target": "[data-anno-id='route-decisions']",
+      "title": "Decision 配置",
+      "spec": "参考真实环境 Add Decision：配置 name、description、priority、rules operator、conditions 和 model references。conditions 引用上一步创建的 signal，fallback 固定兜底。",
+      "placement": "left",
+      "types": [
+        "业务规则"
+      ]
+    },
+    {
+      "id": "AG-07",
+      "anchorType": "selector",
+      "target": "[data-anno-id='route-preview']",
+      "title": "决策预览",
+      "spec": "输入 prompt 后展示 mock 命中链路：matched signals → decision → selected model，用于解释为什么请求会走某个模型。",
+      "placement": "left",
+      "types": [
+        "可用性"
+      ]
+    }
+  ],
+  "/admin/ai-gateway/v1/pools.html": [
+    {
+      "id": "AG-01-v1",
+      "anchorType": "selector",
+      "target": "[data-anno-id='route-list-title']",
+      "title": "集群级智能路由",
+      "spec": "每个集群独立维护一条 model=auto 智能路由。列表展示多个集群路由，并汇总每条路由的 Signals 与 Decisions 数量。",
+      "placement": "right",
+      "types": ["信息架构"]
+    },
+    {
+      "id": "AG-02-v1",
+      "anchorType": "selector",
+      "target": "[data-anno-id='route-create-btn']",
+      "title": "新建集群路由",
+      "spec": "进入创建页后选择集群，model 固定为 auto；然后分三步完成基本信息、Signal 配置和 Decision 配置。",
+      "placement": "left",
+      "types": ["交互"]
+    }
+  ],
+  "/admin/ai-gateway/v1/pool-create.html": [
+    {
+      "id": "AG-03b-v1",
+      "anchorType": "selector",
+      "target": "[data-anno-id='route-cluster']",
+      "title": "选择集群",
+      "spec": "智能路由按集群隔离；每个集群一条 auto 路由，不同集群可使用不同信号规则、决策优先级与目标模型。",
+      "placement": "right",
+      "types": ["业务规则"]
+    },
+    {
+      "id": "AG-05-v1",
+      "anchorType": "selector",
+      "target": "[data-anno-id='route-signals']",
+      "title": "信号配置",
+      "spec": "支持语义嵌入、领域分类、请求复杂度、上下文长度四类信号。语义嵌入与请求复杂度需各自配置 vsr Embedding 模型；领域分类使用 mmbert32k-intent-classifier-merged，类目为 vsr 官方 14 类 domain（多选勾选，中文展示）。上下文长度无需模型。",
+      "placement": "left",
+      "types": ["业务规则"]
+    },
+    {
+      "id": "AG-06-v1",
+      "anchorType": "selector",
+      "target": "[data-anno-id='route-decisions']",
+      "title": "Decision 配置",
+      "spec": "参考真实环境 Add Decision：配置 name、description、priority、operator、conditions 和 model references。每条决策仅支持一个目标模型；fallback 固定兜底且仅配置目标模型。",
+      "placement": "left",
+      "types": ["业务规则"]
+    }
+  ],
+  "/admin/ai-gateway/v1/pool-detail.html": [
+    {
+      "id": "AG-08-v1",
+      "anchorType": "selector",
+      "target": "[data-anno-id='detail-decisions']",
+      "title": "Signal → Decision → Model",
+      "spec": "详情页按真实路由链路展示：Signal 规则产出匹配结果，Decision 按 priority 和 operator 匹配 conditions，最终通过 model references 选择目标模型。",
+      "placement": "right",
+      "types": ["信息架构"]
+    }
+  ],
+  "/admin/ai-gateway/pool-detail.html": [
+    {
+      "id": "AG-08",
+      "anchorType": "selector",
+      "target": "[data-anno-id='detail-decisions']",
+      "title": "Signal → Decision → Model",
+      "spec": "详情页按真实路由链路展示：Signal 规则产出匹配结果，Decision 按 priority 和 operator 匹配 conditions，最终通过 model references 选择目标模型。",
+      "placement": "right",
+      "types": [
+        "信息架构"
+      ]
+    }
+  ],
+  "/csp/repositories/repositories-v1.html": [
+    {
+      "id": "R-01",
+      "anchorType": "selector",
+      "target": "[data-anno-id='repo-page-title']",
+      "title": "模型广场v1",
+      "spec": "模型广场页面，展示平台内所有可用模型。用户可通过提供商和模型标签筛选，或搜索关键字快速定位模型。",
+      "placement": "right",
+      "types": ["信息架构"]
+    },
+    {
+      "id": "R-02",
+      "anchorType": "selector",
+      "target": "[data-anno-id='repo-provider-filter']",
+      "title": "提供商筛选",
+      "spec": "按模型提供商筛选，支持：通义千问、百川智能、DaoCloud、深度求索、Meta、微软、稀宇科技、月之暗面、智谱AI。",
+      "placement": "bottom",
+      "types": ["交互"]
+    },
+    {
+      "id": "R-03",
+      "anchorType": "selector",
+      "target": "[data-anno-id='repo-tag-filter']",
+      "title": "模型标签筛选",
+      "spec": "按模型能力标签筛选：文本生成、图片生成、图片理解。",
+      "placement": "bottom",
+      "types": ["交互"]
+    },
+    {
+      "id": "R-04",
+      "anchorType": "selector",
+      "target": "[data-anno-id='repo-model-grid']",
+      "title": "模型卡片列表",
+      "spec": "每个卡片包含：模型Logo、名称（热门模型带🔥标记）、能力标签、描述（限三行）、提供商、更新日期。操作按钮包括：详情、部署（部分模型）、体验（部分模型）。",
+      "placement": "top",
+      "types": ["信息架构"]
+    }
+  ],
+  "/csp/repositories/repositories-v3.html": [
+    {
+      "id": "R-V3-01",
+      "anchorType": "selector",
+      "target": "[data-anno-id='v3-page-header']",
+      "title": "模型广场v3",
+      "spec": "单页结构：无精选/全部切换。顶部为首推模型，下方为全部模型筛选与列表。",
+      "placement": "right",
+      "types": ["信息架构"]
+    },
+    {
+      "id": "R-V3-02",
+      "anchorType": "selector",
+      "target": "[data-anno-id='v3-featured-section']",
+      "title": "首推模型",
+      "spec": "将 v2 精选视图中的首推模型区块置于页面顶部，展示平台推荐的旗舰模型。",
+      "placement": "bottom",
+      "types": ["信息架构"]
+    },
+    {
+      "id": "R-V3-03",
+      "anchorType": "selector",
+      "target": "[data-anno-id='v3-filter-sidebar']",
+      "title": "筛选栏",
+      "spec": "与 v2 全部模型一致：模型类型、提供商、上下文长度、支持功能、高级能力（默认收起）；支持多选与收起。",
+      "placement": "right",
+      "types": ["交互"]
+    },
+    {
+      "id": "R-V3-04",
+      "anchorType": "selector",
+      "target": "[data-anno-id='v3-all-view']",
+      "title": "全部模型列表",
+      "spec": "排序、搜索、已选条件条、模型卡片与操作按钮行为与 v2 全部模型保持一致。",
+      "placement": "top",
+      "types": ["信息架构"]
+    }
+  ],
+  "/admin/models/models.html": [
+    {
+      "id": "AM-01",
+      "anchorType": "selector",
+      "target": "[data-anno-id='models-list-title']",
+      "title": "模型广场管理",
+      "spec": "运维侧维护上架到模型广场的模型元数据与上下线状态。对齐生产端 AdminModelsList。",
+      "placement": "right",
+      "types": ["信息架构"]
+    },
+    {
+      "id": "AM-02",
+      "anchorType": "selector",
+      "target": "[data-anno-id='models-search-input']",
+      "title": "搜索",
+      "spec": "模糊匹配模型 ID、模型名称；输入实时过滤，无需点搜索按钮。",
+      "placement": "bottom",
+      "types": ["交互"]
+    },
+    {
+      "id": "AM-03",
+      "anchorType": "selector",
+      "target": "[data-anno-id='models-create-btn']",
+      "title": "创建入口",
+      "spec": "跳转创建页。批量导入本期仅 toast 占位。",
+      "placement": "left",
+      "types": ["交互"]
+    },
+    {
+      "id": "AM-04",
+      "anchorType": "selector",
+      "target": "[data-anno-id='models-table']",
+      "title": "模型列表",
+      "spec": "列：模型 ID、名称（含图标）、状态、标签、提供商、描述、创建时间；行操作支持编辑 / 上下线 / 删除。",
+      "placement": "top",
+      "types": ["信息架构"]
+    }
+  ],
+  "/admin/models/model-create.html": [
+    {
+      "id": "AM-05",
+      "anchorType": "selector",
+      "target": "[data-anno-id='models-form-card']",
+      "title": "创建 / 编辑表单",
+      "spec": "字段顺序：模型 ID → 名称 → 提供商 → 图标 → 标签 → 参数量 → 上下文 → 说明 → 上线开关；编辑时模型 ID 只读。",
+      "placement": "right",
+      "types": ["信息架构"]
+    },
+    {
+      "id": "AM-06",
+      "anchorType": "selector",
+      "target": "[data-anno-id='models-field-avatar']",
+      "title": "模型图标",
+      "spec": "本地上传：SVG/PNG/JPG/JPEG，<40KB；或输入 https:// URL。",
+      "placement": "right",
+      "types": ["业务规则"]
+    },
+    {
+      "id": "AM-08",
+      "anchorType": "selector",
+      "target": "[data-anno-id='models-field-size']",
+      "title": "模型参数量",
+      "spec": "非必填；数字输入 + 固定单位后缀 B（如 7 / 32 / 0.6），填写后提交存为 7B / 32B / 0.6B。",
+      "placement": "right",
+      "types": ["业务规则"]
+    },
+    {
+      "id": "AM-09",
+      "anchorType": "selector",
+      "target": "[data-anno-id='models-field-context']",
+      "title": "上下文长度",
+      "spec": "标准区间：256K-1M / 128K-256K / 32K-128K / 0-32K，供广场筛选使用。",
+      "placement": "right",
+      "types": ["业务规则"]
+    },
+    {
+      "id": "AM-10",
+      "anchorType": "selector",
+      "target": "[data-anno-id='models-manage-providers']",
+      "title": "管理供应商",
+      "spec": "打开「管理提供商」弹框：支持搜索、刷新、新增、编辑、删除；列表中文名称左侧展示图标；存在已上架模型时删除按钮禁用并提示。新增/编辑子页左滑展示，含供应商图标上传/URL。",
+      "placement": "left",
+      "types": ["交互"]
+    },
+    {
+      "id": "AM-07",
+      "anchorType": "selector",
+      "target": "[data-anno-id='models-field-online']",
+      "title": "上线到模型广场",
+      "spec": "对应后端 hidden 取反。默认关闭（未启用）；开启后列表状态为「已上线」。",
+      "placement": "right",
+      "types": ["业务规则"]
+    }
   ]
 }

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智能路由</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/assets/layout/shell.css">
+  <link rel="stylesheet" href="/assets/annotation/annotation.css">
+  <link rel="stylesheet" href="/admin/security/security.css">
+  <link rel="stylesheet" href="/assets/ai-gateway/ai-gateway.css">
+  <script defer src="/assets/layout/shell.js"
+          data-app="admin"
+          data-active="AdminAIGatewayPoolsV2"
+          data-page-title="智能路由"></script>
+  <script defer src="/admin/ai-gateway/data.js"></script>
+  <script defer src="/assets/annotation/annotation.js"></script>
+</head>
+<body>
+  <div id="page-content" class="p-6">
+    <div class="flex items-center justify-between mb-4">
+      <div data-anno-id="route-list-title">
+        <h1 class="text-xl font-bold text-gray-800">智能路由 <span class="text-xs font-normal text-gray-500 bg-gray-100 border border-gray-200 rounded px-2 py-0.5 align-middle">草稿</span></h1>
+        <p class="text-sm text-gray-500 mt-1">每个集群独立维护一条 <code class="bg-gray-100 px-1 rounded">model=auto</code> 路由：Signal 先提取请求特征，Decision 再按优先级选择目标模型。</p>
+      </div>
+      <a href="/admin/ai-gateway/pool-create.html" data-anno-id="route-create-btn"
+         class="px-4 py-1.5 bg-blue-600 text-white rounded text-sm hover:bg-blue-700 transition-colors whitespace-nowrap">
+        <i class="fa-solid fa-plus mr-1"></i>新建集群路由
+      </a>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4" id="route-summary"></div>
+
+    <div class="bg-white rounded border border-gray-200 shadow-sm">
+      <div class="p-4 flex items-center justify-between border-b border-gray-100">
+        <div class="flex items-center gap-3 flex-wrap flex-1 min-w-0">
+          <div class="relative w-72 min-w-[200px]">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-gray-400 text-sm"></i>
+            <input id="route-search" type="text" placeholder="输入工作空间、集群名或路由名"
+                   class="w-full bg-gray-50 border border-gray-200 rounded-full py-1.5 pl-9 pr-4 text-sm focus:outline-none focus:border-blue-500">
+          </div>
+          <div class="flex items-center border border-gray-300 rounded overflow-hidden text-sm">
+            <span class="bg-gray-50 px-3 py-1.5 border-r border-gray-300 text-gray-600">工作空间</span>
+            <select id="route-workspace-filter" class="px-3 py-1.5 outline-none bg-white min-w-[140px]"></select>
+          </div>
+          <div class="flex items-center border border-gray-300 rounded overflow-hidden text-sm">
+            <span class="bg-gray-50 px-3 py-1.5 border-r border-gray-300 text-gray-600">集群</span>
+            <select id="route-cluster-filter" class="px-3 py-1.5 outline-none bg-white min-w-[140px]"></select>
+          </div>
+          <div class="flex items-center border border-gray-300 rounded overflow-hidden text-sm">
+            <span class="bg-gray-50 px-3 py-1.5 border-r border-gray-300 text-gray-600">状态</span>
+            <select id="route-status-filter" class="px-3 py-1.5 outline-none bg-white min-w-[100px]">
+              <option value="">全部</option>
+              <option value="enabled">启用</option>
+              <option value="preview">预览</option>
+              <option value="disabled">停用</option>
+              <option value="error">异常</option>
+            </select>
+          </div>
+        </div>
+        <i class="fa-solid fa-rotate-right text-gray-500 cursor-pointer hover:text-blue-600"
+           onclick="window.renderRouteListV2 && window.renderRouteListV2()" title="刷新"></i>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
+              <th class="py-3 px-4 font-normal">工作空间</th>
+              <th class="py-3 px-4 font-normal">集群路由</th>
+              <th class="py-3 px-4 font-normal">对外模型名</th>
+              <th class="py-3 px-4 font-normal">Signals</th>
+              <th class="py-3 px-4 font-normal">Decisions</th>
+              <th class="py-3 px-4 font-normal">分类模型</th>
+              <th class="py-3 px-4 font-normal">服务健康</th>
+              <th class="py-3 px-4 font-normal">状态</th>
+              <th class="py-3 px-4 font-normal">更新时间</th>
+              <th class="py-3 px-4 font-normal text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="route-table-body" class="text-sm text-gray-700"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      function isActivePage() {
+        const p = window.location.pathname;
+        return p.endsWith('/admin/ai-gateway/pools.html') || (p.endsWith('/pools.html') && !p.includes('/v1/'));
+      }
+
+      function renderSummary(M) {
+        const routes = M.ROUTES || [];
+        const signalTotal = routes.reduce((sum, r) => {
+          const counts = M.signalCounts(r);
+          return sum + counts.embeddings + counts.domains + counts.complexity;
+        }, 0);
+        const decisionTotal = routes.reduce((sum, r) => sum + (r.decisions || []).length, 0);
+        const healthyRoutes = routes.filter(r => M.serviceSummary(r).healthy === M.serviceSummary(r).total).length;
+        document.getElementById('route-summary').innerHTML = [
+          ['集群路由', routes.length, '每个集群一条 auto'],
+          ['Signals', signalTotal, 'Embeddings / Domains / Complexity'],
+          ['Decisions', decisionTotal, '按 priority 有序匹配'],
+          ['健康路由', `${healthyRoutes}/${routes.length}`, 'Router / Dashboard / Classifier'],
+        ].map(item => `
+          <div class="bg-white rounded border border-gray-200 shadow-sm p-4">
+            <div class="text-xs text-gray-500">${item[0]}</div>
+            <div class="text-2xl font-bold text-gray-800 mt-1">${item[1]}</div>
+            <div class="text-xs text-gray-400 mt-1">${item[2]}</div>
+          </div>
+        `).join('');
+      }
+
+      function signalChips(M, route) {
+        const counts = M.signalCounts(route);
+        return Object.keys(M.SIGNAL_META).map(type => {
+          const meta = M.SIGNAL_META[type];
+          return `<span class="chip"><i class="${meta.icon} text-[10px]"></i>${meta.title} ${counts[type] || 0}</span>`;
+        }).join(' ');
+      }
+
+      function renderRouteList() {
+        if (!isActivePage()) return;
+        const M = window.HydraAIGatewayV2;
+        const tbody = document.getElementById('route-table-body');
+        if (!M || !tbody) return;
+        renderSummary(M);
+
+        const q = (document.getElementById('route-search').value || '').trim().toLowerCase();
+        const workspaceFilter = document.getElementById('route-workspace-filter').value;
+        const clusterFilter = document.getElementById('route-cluster-filter').value;
+        const statusFilter = document.getElementById('route-status-filter').value;
+
+        const list = M.ROUTES.filter(r => {
+          if (workspaceFilter && r.workspaceId !== workspaceFilter) return false;
+          if (clusterFilter && r.clusterId !== clusterFilter) return false;
+          if (statusFilter && r.status !== statusFilter) return false;
+          if (!q) return true;
+          const wsLabel = (M.workspaceLabel(r) || '').toLowerCase();
+          const wsName = (r.workspaceName || '').toLowerCase();
+          return wsLabel.includes(q) || wsName.includes(q) || r.clusterName.toLowerCase().includes(q) || r.externalModel.toLowerCase().includes(q);
+        });
+
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="10" class="py-10 px-4 text-center text-gray-400 text-sm">暂无数据</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = list.map(route => {
+          const statusInfo = M.STATUS_BADGE[route.status] || M.STATUS_BADGE.disabled;
+          const clf = M.classifierSummary(route);
+          const svc = M.serviceSummary(route);
+          const detailHref = `/admin/ai-gateway/pool-detail.html?id=${encodeURIComponent(route.id)}`;
+          const editHref = `/admin/ai-gateway/pool-create.html?id=${encodeURIComponent(route.id)}`;
+          return `
+            <tr class="border-b border-gray-100 hover:bg-gray-50">
+              <td class="py-4 px-4 text-gray-800 font-medium">${M.escapeHtml(route.workspaceName || M.workspaceLabel(route))}</td>
+              <td class="py-4 px-4">
+                <a href="${detailHref}" class="text-blue-600 hover:underline font-medium">${M.escapeHtml(route.clusterName)}</a>
+                <div class="text-xs text-gray-400 mt-0.5">集群级智能路由</div>
+              </td>
+              <td class="py-4 px-4"><code class="bg-gray-100 px-1.5 py-0.5 rounded text-xs text-gray-600">${M.escapeHtml(route.externalModel)}</code></td>
+              <td class="py-4 px-4 space-x-1">${signalChips(M, route)}</td>
+              <td class="py-4 px-4 text-gray-600">${(route.decisions || []).length} 条</td>
+              <td class="py-4 px-4"><span class="badge-phase ${clf.ready === clf.total ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}">${clf.ready}/${clf.total} Ready</span></td>
+              <td class="py-4 px-4"><span class="health-dot ${svc.healthy === svc.total ? 'healthy' : (svc.healthy ? 'degraded' : 'failed')}"></span>${svc.healthy}/${svc.total}</td>
+              <td class="py-4 px-4"><span class="badge-phase ${statusInfo.cls}">${statusInfo.label}</span></td>
+              <td class="py-4 px-4 text-gray-500 whitespace-nowrap">${M.escapeHtml(route.updatedAt)}</td>
+              <td class="py-4 px-4 text-right space-x-3 whitespace-nowrap">
+                <a href="${detailHref}" class="text-blue-600 hover:underline text-sm">详情</a>
+                <a href="${editHref}" class="text-blue-600 hover:underline text-sm">编辑</a>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function bind() {
+        if (!isActivePage()) return;
+        const M = window.HydraAIGatewayV2;
+        if (!M) return;
+        const workspaceFilter = document.getElementById('route-workspace-filter');
+        if (workspaceFilter && !workspaceFilter.dataset.boundV2) {
+          workspaceFilter.innerHTML = '<option value="">全部工作空间</option>' + M.WORKSPACES.map(ws => `<option value="${M.escapeHtml(ws.id)}">${M.escapeHtml(ws.name)}</option>`).join('');
+          workspaceFilter.addEventListener('change', renderRouteList);
+          workspaceFilter.dataset.boundV2 = '1';
+        }
+        const clusterFilter = document.getElementById('route-cluster-filter');
+        if (clusterFilter && !clusterFilter.dataset.boundV2) {
+          clusterFilter.innerHTML = '<option value="">全部集群</option>' + M.CLUSTERS.map(c => `<option value="${M.escapeHtml(c.id)}">${M.escapeHtml(c.name)}</option>`).join('');
+          clusterFilter.addEventListener('change', renderRouteList);
+          clusterFilter.dataset.boundV2 = '1';
+        }
+        ['route-search', 'route-status-filter'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el && !el.dataset.boundV2) {
+            el.addEventListener(id === 'route-search' ? 'input' : 'change', renderRouteList);
+            el.dataset.boundV2 = '1';
+          }
+        });
+      }
+
+      window.renderRouteListV2 = renderRouteList;
+      function scheduleBoot() {
+        if (!isActivePage()) return;
+        if (window.HydraAIGatewayV2) { bind(); renderRouteList(); return; }
+        let tries = 0;
+        const timer = setInterval(() => {
+          tries += 1;
+          if (window.HydraAIGatewayV2) { clearInterval(timer); bind(); renderRouteList(); return; }
+          if (tries > 40) clearInterval(timer);
+        }, 25);
+      }
+      document.addEventListener('shell:mounted', scheduleBoot);

@@ -7,9 +7,11 @@
       "showModeTabs": false,
       "workspaceSwitcher": false,
       "items": [
-        { "id": "AdminModels",       "title": "模型广场管理", "icon": "fa-solid fa-cubes",          "implemented": true },
-        { "id": "AdminMaasServings", "title": "MaaS 模型管理", "icon": "fa-solid fa-microchip",      "implemented": true },
-        { "id": "AdminFilesStorage", "title": "文件存储管理", "icon": "fa-regular fa-folder-open",  "implemented": true },
+        { "id": "AdminModels",       "title": "模型广场管理", "icon": "fa-solid fa-cubes",          "href": "/admin/models/models.html", "isNew": true },
+        { "id": "AdminMaasServings",     "title": "MaaS 模型管理", "icon": "fa-solid fa-microchip",         "implemented": true },
+        { "id": "AdminAIGatewayPoolsV1", "title": "智能路由 v1",   "icon": "fa-solid fa-route",           "href": "/admin/ai-gateway/v1/pools.html", "isNew": true },
+        { "id": "AdminQuota",            "title": "配额管理",       "icon": "fa-solid fa-chart-simple",    "href": "/admin/quota/quotas.html", "isNew": true },
+        { "id": "AdminFilesStorage",     "title": "文件存储",       "icon": "fa-regular fa-folder-open",   "implemented": true },
         {
           "id": "AdminSecurity",
           "title": "安全",
@@ -18,6 +20,15 @@
           "children": [
             { "id": "AdminSecurityPolicies", "title": "策略管理",     "href": "/admin/security/policies.html",  "isNew": true },
             { "id": "AdminSecurityAudit",    "title": "安全审计日志", "href": "/admin/security/audit-log.html", "isNew": true }
+          ]
+        },
+        {
+          "id": "AdminDraft",
+          "title": "草稿",
+          "icon": "fa-solid fa-pen-ruler",
+          "isNew": true,
+          "children": [
+            { "id": "AdminAIGatewayPoolsV2", "title": "智能路由 v2", "href": "/admin/ai-gateway/pools.html", "isDraft": true }
           ]
         }
       ],
@@ -88,6 +99,9 @@
       "workspaceSwitcher": false,
       "items": [
         { "id": "Repositories", "title": "模型广场", "icon": "fa-solid fa-cubes", "href": "/csp/repositories.html", "implemented": true, "landing": true },
+        { "id": "CspRepositoriesV1", "title": "模型广场v1", "icon": "fa-solid fa-cubes", "href": "/csp/repositories/repositories-v1.html", "isNew": true },
+        { "id": "CspRepositoriesV2", "title": "模型广场v2", "icon": "fa-solid fa-cubes", "href": "/csp/repositories/repositories-v2.html", "isNew": true },
+        { "id": "CspRepositoriesV3", "title": "模型广场v3", "icon": "fa-solid fa-cubes", "href": "/csp/repositories/repositories-v3.html", "isNew": true },
         {
           "id": "Playground",
           "title": "模型体验",
